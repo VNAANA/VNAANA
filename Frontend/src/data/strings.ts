@@ -297,8 +297,8 @@ const en = {
     },
     parts: {
       whatHappened: 'What happened',
-      why: 'Why it matters',
-      context: 'Context',
+      why: 'AI Summary',
+      context: 'Original Article',
       readMore: 'Read more',
     },
     carousel: {
