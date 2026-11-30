@@ -60,7 +60,9 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(len(Base.metadata.tables), 13)
         self.assertNotIn("age_band", User.__table__.c)
         self.assertNotIn("region", User.__table__.c)
-        self.assertEqual(sum(len(t.columns) for t in Base.metadata.tables.values()), 84)
+        self.assertEqual(sum(len(t.columns) for t in Base.metadata.tables.values()), 85)
+        self.assertFalse(User.__table__.c.is_admin.nullable)
+        self.assertIs(User.__table__.c.is_admin.default.arg, False)
         self.assertNotIn("language", Story.__table__.c)
         for name in ("eng_title", "eng_summary", "eng_context"):
             self.assertNotIn(name, Story.__table__.c)
@@ -72,6 +74,7 @@ class SchemaTests(unittest.TestCase):
         # Description translations live in story_translations now.
         self.assertNotIn("article_translations", Base.metadata.tables)
         expected_server_defaults = {
+            ("users", "is_admin"),
             ("users", "onboarding_completed"),
             ("users", "analytics_consent"),
             ("providers", "created_at"),
@@ -432,11 +435,14 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(story.status, StoryStatus.draft)
         self.assertIsNotNone(story.last_updated_at)
         self.assertFalse(user.analytics_consent)
+        self.assertFalse(user.is_admin)
 
     def test_auth_identity_and_domain_mapping(self):
         payload = UserCreate(auth_provider="test", auth_subject="subject").model_dump()
         repo = UserRepository(self.db)
         user = repo.add(**payload)
+        self.assertFalse(user.is_admin)
+        self.assertTrue(repo.update(user, is_admin=True).is_admin)
         self.assertEqual(repo.get(user.id).auth_subject, "subject")
         self.assertIsNone(UserRead.model_validate(user).affinity_updated_at)
         with self.assertRaises(IntegrityError):
