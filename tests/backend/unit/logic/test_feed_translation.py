@@ -150,6 +150,14 @@ def test_scores_status_and_order_are_kept(service):
     assert [(r.story.id, r.score) for r in result.stories] == [(first.id, 9.5), (second.id, 1.25)]
 
 
+def test_the_internal_explore_flag_is_kept(service):
+    pick, ranked = card(title="Neutraal"), card(title="Gewoon")
+    original = Feed(FeedStatus.available, [RankedStory(pick, 0.0, explore=True), RankedStory(ranked, 3.0)])
+
+    for result in (service.with_cards(original), service.with_feed_translations(original, "en")):
+        assert [r.explore for r in result.stories] == [True, False]
+
+
 def test_a_story_changed_after_translating_is_shown_in_dutch(service, stories):
     story = card(updated=LATER + timedelta(hours=1))
     translate(stories, story)

@@ -280,6 +280,13 @@ class PlaygroundAlgorithmRepository:
             if story.last_updated_at >= since
         ]
 
+    def list_last_event_per_story(
+        self, user_id: uuid.UUID, since: datetime, before: datetime
+    ) -> dict[uuid.UUID, datetime]:
+        # Nothing is checked off in the playground: every story stays in the
+        # feed, so a like or dislike can still be undone and its effect seen.
+        return {}
+
     def get_story_tags(self, story_ids: list[uuid.UUID]) -> StoryTags:
         return {
             story_id: list(self.world.story_tags[story_id])

@@ -34,36 +34,34 @@ def port_in_use(host: str, port: int) -> bool:
         return False
 
 
-
 def read_local_supabase() -> dict[str, str]:
-    """URLs and keys of the local Supabase; skips when it isn't running."""
-    pnpm = shutil.which("pnpm")
-    if pnpm is None:
-        pytest.skip("pnpm not found: install pnpm and Node.js 22+")
+    """URLs and keys of the local Supabase; skips (with the reason) when it isn't running."""
+    # Plain npx, so only Node.js is needed (npm or pnpm alike). The same
+    # supabase@3 as the start command, so npx reuses the CLI it already
+    # downloaded for that instead of fetching another version.
+    npx = shutil.which("npx")
+    if npx is None:
+        pytest.skip("npx not found: install Node.js 22+")
 
-    result = subprocess.run(
-        [
-            pnpm,
-            "npx",
-            "--yes",
-            "supabase@3.3.0",
-            "status",
-            "--workdir",
-            str(SUPABASE_WORKDIR),
-            "-o",
-            "json",
-        ],
-        cwd=ROOT / "Frontend",
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=300,
-    )
+    try:
+        result = subprocess.run(
+            [npx, "--yes", "supabase@3", "status", "--workdir", str(SUPABASE_WORKDIR), "-o", "json"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=300,
+        )
+    except subprocess.TimeoutExpired:
+        pytest.skip(
+            "`supabase status` took over 5 minutes. The first run downloads the "
+            f"Supabase CLI, so {START_SUPABASE} and try again."
+        )
 
     if result.returncode != 0 or "{" not in result.stdout:
         pytest.skip(
-            f"Could not read local Supabase status: {result.stderr[-500:]}"
+            f"Could not read the local Supabase status, {START_SUPABASE}\n{result.stderr[-500:]}"
         )
 
     try:
@@ -89,6 +87,19 @@ def read_local_supabase() -> dict[str, str]:
             pytest.fail(
                 f"Refusing to run tests against a non-local Supabase ({host}).",
                 pytrace=False,
+            )
+
+    # `supabase status` only asks Docker whether the containers run. It can
+    # say yes while their ports can't be reached from this machine (Docker
+    # Desktop's port forwarding stuck). Without this check every test then
+    # waits for its own connection timeout, which takes many minutes.
+    for name, url in (("API", keys["api_url"]), ("database", keys["db_url"])):
+        parts = urllib.parse.urlsplit(url)
+        if not port_in_use(parts.hostname, parts.port):
+            pytest.skip(
+                f"Supabase says it is running, but its {name} port {parts.port} can't be "
+                "reached from this machine. Restart it: `npx supabase@3 stop --workdir "
+                "tests/e2e`, then start it again; if that doesn't help, restart Docker Desktop."
             )
 
     return keys
