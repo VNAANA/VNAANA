@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Info } from 'lucide-react'
+import { ExternalLink, Info, Layers } from 'lucide-react'
+import { useCoverage } from '../../../hooks/useCoverage'
 import { useStrings } from '../../../hooks/useStrings'
 import { NovaChatLog, NovaComposer } from '../NovaChat'
 import { usePost } from '../PostContext'
@@ -149,7 +150,79 @@ export function ContextPart() {
   )
 }
 
-/* Last part: the original source, other perspectives, and the Ask Nova chat. */
+/*
+ * The other articles the story groups besides the lead one: a count, then a
+ * link to each. Fetched once the reader moves past part 1, so the feed itself
+ * doesn't ask for every post's articles.
+ */
+function MoreCoverage() {
+  const { article, carousel } = usePost()
+  const { t } = useStrings()
+  const { otherSources, url } = article.readMore
+  const coverage = useCoverage(
+    article.id,
+    url,
+    otherSources,
+    carousel.index > 0,
+  )
+  if (otherSources === 0) return null
+  // The count from the story card, until the list itself is known.
+  const count =
+    coverage.status === 'loaded' ? coverage.items.length : otherSources
+  if (count === 0) return null
+
+  return (
+    <section
+      className={styles.coverage}
+      aria-labelledby={`${article.id}-coverage`}
+    >
+      <h3 id={`${article.id}-coverage`} className={styles.subhead}>
+        <Layers size={16} aria-hidden="true" />
+        {t.post.readMore.alsoCovered(count)}
+      </h3>
+      {coverage.status === 'loaded' ? (
+        <ul className={styles.coverageList}>
+          {coverage.items.map((item) => (
+            <li key={item.id}>
+              <a
+                className={styles.coverageLink}
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span>
+                  <span className={styles.coveragePublisher}>
+                    {item.publisher}
+                  </span>
+                  <span className={styles.coverageTitle}>{item.title}</span>
+                </span>
+                <ExternalLink size={15} aria-hidden="true" />
+                <span className="sr-only">{t.common.opensInNewTab}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : coverage.status === 'failed' ? (
+        <p className={styles.coverageNote} role="status">
+          {t.post.readMore.coverageFailed}{' '}
+          <button
+            type="button"
+            className={styles.coverageRetry}
+            onClick={coverage.retry}
+          >
+            {t.post.readMore.retry}
+          </button>
+        </p>
+      ) : (
+        <p className={styles.coverageNote} role="status">
+          {t.post.readMore.coverageLoading}
+        </p>
+      )}
+    </section>
+  )
+}
+
+/* Last part: the original source, the story's other articles, and the Ask Nova chat. */
 export function ReadMorePart() {
   const { article, actions, chat } = usePost()
   const { t } = useStrings()
@@ -187,36 +260,7 @@ export function ReadMorePart() {
           </span>
         </a>
 
-        {readMore.perspectives.length > 0 && (
-          <>
-            <h3 className={styles.subhead}>
-              {t.post.readMore.otherPerspectives}
-            </h3>
-            <ul className={styles.perspectives}>
-              {readMore.perspectives.map((perspective) => (
-                <li key={perspective.url}>
-                  <a
-                    className={styles.perspective}
-                    href={perspective.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <span>
-                      <span className={styles.perspectivePublisher}>
-                        {perspective.publisher}
-                      </span>
-                      <span className={styles.perspectiveAngle}>
-                        {perspective.angle}
-                      </span>
-                    </span>
-                    <ExternalLink size={15} aria-hidden="true" />
-                    <span className="sr-only">{t.common.opensInNewTab}</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <MoreCoverage />
 
         <h3 className={styles.subhead}>{t.post.readMore.stillCurious}</h3>
         <NovaChatLog />

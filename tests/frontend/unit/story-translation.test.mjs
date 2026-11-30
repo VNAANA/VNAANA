@@ -196,3 +196,68 @@ test('a failing story list still fails', async () => {
 
   await assert.rejects(stories.fetchStories(0, 5))
 })
+
+// ---------- The story's other articles ----------
+
+function storyArticle(id, overrides = {}) {
+  return {
+    is_primary: false,
+    similarity_score: 0.8,
+    added_at: '2026-11-24T10:00:00Z',
+    article: {
+      id,
+      title: `Title ${id}`,
+      canonical_url: `https://example.com/${id}`,
+      published_at: '2026-11-24T09:00:00Z',
+      provider: { name: `Publisher ${id}` },
+    },
+    ...overrides,
+  }
+}
+
+test('the post counts the articles besides the lead one', () => {
+  assert.equal(stories.toArticle(apiStory({ articles_count: 4 })).readMore.otherSources, 3)
+  assert.equal(stories.toArticle(apiStory({ articles_count: 1 })).readMore.otherSources, 0)
+  assert.equal(stories.toArticle(apiStory({ articles_count: 0 })).readMore.otherSources, 0)
+})
+
+test('the other articles are fetched for the story, without a token', async () => {
+  respond([200, { story_id: 'story-1', articles_count: 2, limit: 21, offset: 0, articles: [
+    storyArticle('lead', { is_primary: true }),
+    storyArticle('a'),
+  ] }])
+
+  const coverage = await stories.fetchCoverage('story 1', 'https://example.com/lead')
+
+  assert.equal(requests[0].url, 'http://api.test/stories/story%201/articles?limit=21')
+  assert.deepEqual(requests[0].headers, {})
+  assert.deepEqual(coverage, [{
+    id: 'a',
+    title: 'Title a',
+    url: 'https://example.com/a',
+    publisher: 'Publisher a',
+    publishedAt: new Date('2026-11-24T09:00:00Z'),
+  }])
+})
+
+test('the lead article, its URL again, and articles without a URL are left out', () => {
+  const coverage = stories.toCoverage({ articles: [
+    storyArticle('lead', { is_primary: true }),
+    storyArticle('copy', { article: { ...storyArticle('x').article, canonical_url: ' https://nos.nl/artikel ' } }),
+    storyArticle('empty', { article: { ...storyArticle('y').article, canonical_url: ' ' } }),
+    storyArticle('b', { article: { ...storyArticle('b').article, published_at: null } }),
+  ] }, 'https://nos.nl/artikel')
+
+  assert.deepEqual(coverage.map((item) => item.id), ['b'])
+  assert.equal('publishedAt' in coverage[0], false)
+})
+
+test('at most MAX_COVERAGE other articles are listed', () => {
+  const articles = Array.from({ length: stories.MAX_COVERAGE + 5 }, (_, i) => storyArticle(`a${i}`))
+  assert.equal(stories.toCoverage({ articles }, '').length, stories.MAX_COVERAGE)
+})
+
+test('a failing articles request fails', async () => {
+  respond([404, { detail: 'Story not found' }])
+  await assert.rejects(stories.fetchCoverage('story-1', ''))
+})

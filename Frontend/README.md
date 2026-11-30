@@ -75,7 +75,7 @@ App
 
 ### Ask Nova lives inside the post
 
-Ask Nova is part 3 of every post ("Read more"). Below the source and the other perspectives, the conversation appears, with the suggestion chips and a chat input pinned to the bottom of the part.
+Ask Nova is part 3 of every post ("Read more"). Below the source and the story's other articles ("Also covered by N other sources", loaded from `GET /stories/{id}/articles` once the reader moves past part 1), the conversation appears, with the suggestion chips and a chat input pinned to the bottom of the part.
 
 Every Ask Nova button in a post calls `actions.askNova(question?)`. That jumps to part 3, focuses the chat input, and sends the question if one was given.
 

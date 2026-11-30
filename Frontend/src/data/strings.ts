@@ -167,8 +167,7 @@ const en = {
       'Your reading activity and topics are used to pick your news.',
     personalisationOff:
       'You see the same news as everyone else. Turning this off deletes your likes and reading activity; your topics are kept.',
-    personalisationSaveFailed:
-      'Could not save your choice. Please try again.',
+    personalisationSaveFailed: 'Could not save your choice. Please try again.',
     authMethods: 'Authentication Methods',
     googleStatus: {
       checking: 'Checking Google connection…',
@@ -341,7 +340,11 @@ const en = {
       fullStoryOn: (publisher: string) => `Full article on ${publisher}`,
       minRead: (minutes: number) => `${minutes} min read`,
       readArticle: 'Read the article',
-      otherPerspectives: 'Other perspectives',
+      alsoCovered: (count: number) =>
+        `Also covered by ${plural(count, 'other source', 'other sources')}`,
+      coverageLoading: 'Loading the other sources…',
+      coverageFailed: 'Couldn’t load the other sources.',
+      retry: 'Try again',
       stillCurious: 'Still curious? Ask Nova',
     },
   },
@@ -706,7 +709,11 @@ const nl: Strings = {
       fullStoryOn: (publisher) => `Volledig verhaal op ${publisher}`,
       minRead: (minutes) => `${minutes} min lezen`,
       readArticle: 'Lees het artikel',
-      otherPerspectives: 'Andere perspectieven',
+      alsoCovered: (count) =>
+        `Ook gemeld door ${plural(count, 'andere bron', 'andere bronnen')}`,
+      coverageLoading: 'De andere bronnen laden…',
+      coverageFailed: 'De andere bronnen konden niet worden geladen.',
+      retry: 'Opnieuw proberen',
       stillCurious: 'Nog nieuwsgierig? Vraag het Nova',
     },
   },

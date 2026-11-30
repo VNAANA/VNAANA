@@ -12,11 +12,34 @@ import styles from './PostHeader.module.css'
 
 /* The post's top bar and the small pieces it is made of (who, when, what, where). */
 
+/*
+ * The lead publisher's initials. When the story groups other articles, a
+ * second circle peeks out behind it with how many ("+3"); the "Read more"
+ * part lists them.
+ */
 function PublisherAvatar() {
   const { article } = usePost()
+  const { t } = useStrings()
+  const others = article.readMore.otherSources
+  if (others === 0) {
+    return (
+      <span className={styles.avatar} aria-hidden="true">
+        {article.publisher.initials}
+      </span>
+    )
+  }
   return (
-    <span className={styles.avatar} aria-hidden="true">
-      {article.publisher.initials}
+    <span
+      className={styles.avatarStack}
+      role="img"
+      aria-label={t.post.readMore.alsoCovered(others)}
+    >
+      <span className={styles.avatar} aria-hidden="true">
+        {article.publisher.initials}
+      </span>
+      <span className={styles.avatarCount} aria-hidden="true">
+        +{Math.min(others, 99)}
+      </span>
     </span>
   )
 }

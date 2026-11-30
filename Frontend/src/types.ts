@@ -60,6 +60,16 @@ export type Article = {
   readMore: {
     url: string
     readMinutes?: number
-    perspectives: { publisher: string; angle: string; url: string }[]
+    /** How many other articles the story groups besides the lead one (listed on the "Read more" part). */
+    otherSources: number
   }
+}
+
+/* One of the other articles grouped into a story, linked from the "Read more" part. */
+export type Coverage = {
+  id: string
+  title: string
+  url: string
+  publisher: string
+  publishedAt?: Date
 }

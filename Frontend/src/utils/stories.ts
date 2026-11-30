@@ -5,7 +5,7 @@
  * lead article (the primary one). The description is on the post's first part,
  * the story summary on the "Why it matters" part.
  */
-import type { Article, FeedReason, NewsScope } from '../types'
+import type { Article, Coverage, FeedReason, NewsScope } from '../types'
 import { apiUrl } from './api'
 import { isLanguage } from './language'
 import { supabase } from './supabase'
@@ -218,9 +218,69 @@ export function toArticle(
     readMore: {
       url: lead?.canonical_url ?? '',
       readMinutes: readMinutes(story.context),
-      perspectives: [],
+      otherSources: Math.max(0, story.articles_count - 1),
     },
   }
+}
+
+/* The parts of the backend's StoryArticlesPageRead response that the app uses. */
+type ApiStoryArticles = {
+  articles: {
+    is_primary: boolean
+    article: {
+      id: string
+      title: string
+      canonical_url: string
+      published_at: string | null
+      provider: { name: string }
+    }
+  }[]
+}
+
+/* The most other articles a post lists; stories rarely group more. */
+export const MAX_COVERAGE = 20
+
+/*
+ * The story's other articles (GET /stories/{id}/articles), without the lead
+ * one that the "Read more" part already links to. Lead first in the response,
+ * then in the order they were added to the story.
+ */
+export async function fetchCoverage(
+  storyId: string,
+  leadUrl: string,
+  signal?: AbortSignal,
+): Promise<Coverage[]> {
+  const response = await fetch(
+    apiUrl(
+      `/stories/${encodeURIComponent(storyId)}/articles?limit=${MAX_COVERAGE + 1}`,
+    ),
+    { signal },
+  )
+  if (!response.ok) throw new Error('Story articles request failed')
+  return toCoverage(await response.json(), leadUrl)
+}
+
+export function toCoverage(
+  page: ApiStoryArticles,
+  leadUrl: string,
+): Coverage[] {
+  return page.articles
+    .filter(
+      (link) =>
+        !link.is_primary &&
+        link.article.canonical_url.trim() &&
+        link.article.canonical_url.trim() !== leadUrl.trim(),
+    )
+    .slice(0, MAX_COVERAGE)
+    .map(({ article }) => ({
+      id: article.id,
+      title: htmlToText(article.title),
+      url: article.canonical_url.trim(),
+      publisher: article.provider.name,
+      ...(article.published_at
+        ? { publishedAt: new Date(article.published_at) }
+        : {}),
+    }))
 }
 
 /*
