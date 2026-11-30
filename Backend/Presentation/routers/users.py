@@ -100,7 +100,7 @@ def delete_user(
 def set_preferences(
     user_id: uuid.UUID, body: PreferencesUpdate, service: UserServiceDep
 ):
-    """Create or replace the user's preferences."""
+    """Save the topics picked in onboarding (409 once onboarding is completed)."""
     return service.update_user(user_id, body.model_dump())
 
 

@@ -21,11 +21,15 @@ TopicName = Annotated[
 ]
 
 
+# Onboarding asks for at most this many liked and this many disliked topics.
+MAX_TOPICS_PER_LIST = 3
+
+
 class TopicPreferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    liked: list[TopicName] = Field(default_factory=list, max_length=100)
-    disliked: list[TopicName] = Field(default_factory=list, max_length=100)
+    liked: list[TopicName] = Field(default_factory=list)
+    disliked: list[TopicName] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def normalize_topics(self):
@@ -33,6 +37,14 @@ class TopicPreferences(BaseModel):
         self.disliked = [
             topic for topic in dict.fromkeys(self.disliked) if topic not in self.liked
         ]
+        if (
+            len(self.liked) > MAX_TOPICS_PER_LIST
+            or len(self.disliked) > MAX_TOPICS_PER_LIST
+        ):
+            raise ValueError(
+                f"Pick at most {MAX_TOPICS_PER_LIST} liked and "
+                f"{MAX_TOPICS_PER_LIST} disliked topics."
+            )
         return self
 
 
@@ -74,7 +86,11 @@ class UserRead(ORMModel):
 
 
 class UserTagsUpdate(BaseModel):
-    tag_ids: list[uuid.UUID] = Field(default_factory=list)
+    """The liked topics from onboarding, as tag IDs."""
+
+    tag_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=MAX_TOPICS_PER_LIST
+    )
 
 
 class UserTagRead(ORMModel):

@@ -19,7 +19,6 @@ import { useLoadMoreTrigger } from './hooks/useInfiniteList'
 import { useStrings } from './hooks/useStrings'
 import { getAccount } from './utils/account'
 import { exploreFilterFromHash, isExploreHash } from './utils/explore'
-import { isProfileHash, profileTabFromHash } from './utils/profileTabs'
 import { readStorage, writeStorage } from './utils/storage'
 import styles from './App.module.css'
 
@@ -95,10 +94,11 @@ export default function App() {
         {consentPrompt}
       </>
     )
-  if (isProfileHash(hash))
+  // "#profile", also with an old "?tab=…" left in a bookmark.
+  if (hash.split('?')[0] === '#profile')
     return (
       <>
-        <ProfilePage auth={auth} tab={profileTabFromHash(hash)} />
+        <ProfilePage auth={auth} />
         {consentPrompt}
       </>
     )

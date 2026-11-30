@@ -208,21 +208,6 @@
   font-weight: 500;
 }
 
-.likedMark {
-  flex: none;
-  color: var(--foryou-ink);
-}
-
-.dislikedMark {
-  flex: none;
-  color: var(--muted);
-}
-
-/* Disliked topics sit at the bottom and look quieter. */
-.topicRow[data-disliked] .topicName {
-  color: var(--muted);
-}
-
 .topicsError {
   display: grid;
   justify-items: start;

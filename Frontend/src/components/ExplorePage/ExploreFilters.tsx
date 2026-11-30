@@ -4,10 +4,8 @@ import { Check, SlidersHorizontal, X } from 'lucide-react'
 import { tagIcon, tagLabel } from '../../data/tags'
 import { useStrings } from '../../hooks/useStrings'
 import { useTags } from '../../hooks/useTags'
-import { useTopicPreferences } from '../../hooks/useTopicPreferences'
 import { exploreFilter } from '../../utils/explore'
 import type { ExploreFilter } from '../../utils/explore'
-import { orderByPreference } from '../../utils/tags'
 import styles from './ExploreFilters.module.css'
 
 type Props = {
@@ -23,7 +21,6 @@ type Props = {
 export function ExploreFilters({ active, onChange }: Props) {
   const { t } = useStrings()
   const { status, tags, retry } = useTags()
-  const { preferences } = useTopicPreferences()
   const [open, setOpen] = useState(false)
   const panelId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -32,8 +29,7 @@ export function ExploreFilters({ active, onChange }: Props) {
   const selected = new Set(active.tagIds)
   const count = active.tagIds.length
   // Picked tags in the same order as the panel; IDs the database doesn't know are left out.
-  const ordered = orderByPreference(tags, preferences)
-  const selectedTags = ordered.filter((tag) => selected.has(tag.id))
+  const selectedTags = tags.filter((tag) => selected.has(tag.id))
 
   // Only the tags change; a search in the search bar stays and looks inside the new selection.
   const setTags = (tagIds: string[]) => onChange(exploreFilter(tagIds))
@@ -135,7 +131,7 @@ export function ExploreFilters({ active, onChange }: Props) {
             )}
             {status === 'ready' && (
               <div className={styles.options}>
-                {ordered.map((tag) => {
+                {tags.map((tag) => {
                   const Icon = tagIcon(tag.name)
                   const checked = selected.has(tag.id)
                   return (

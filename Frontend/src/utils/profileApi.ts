@@ -10,6 +10,9 @@ import { loadTags } from './tags'
 /* Tag names (as in GET /tags) the user likes and dislikes. */
 export type TopicLists = { liked: string[]; disliked: string[] }
 
+/** Onboarding asks for at most this many topics per list (the backend checks it too). */
+export const MAX_TOPICS_PER_LIST = 3
+
 /** The fields of UserRead the frontend uses. */
 export type Profile = {
   id: string
@@ -22,9 +25,9 @@ export type Profile = {
 }
 
 /*
- * Tag names only, no duplicates; a topic is never in both lists. Names the
- * database no longer has (an old "World") are kept here but never shown, and
- * are dropped the next time the topics are saved.
+ * Tag names only, no duplicates, at most MAX_TOPICS_PER_LIST each; a topic is
+ * never in both lists. Names the database no longer has (an old "World") are
+ * kept here but never shown, and are dropped when the topics are saved.
  */
 export function cleanTopics(
   value: { liked?: unknown; disliked?: unknown } | null | undefined,
@@ -39,10 +42,12 @@ export function cleanTopics(
           ),
         ]
       : []
-  const liked = pick(value?.liked)
+  const liked = pick(value?.liked).slice(0, MAX_TOPICS_PER_LIST)
   return {
     liked,
-    disliked: pick(value?.disliked).filter((tag) => !liked.includes(tag)),
+    disliked: pick(value?.disliked)
+      .filter((tag) => !liked.includes(tag))
+      .slice(0, MAX_TOPICS_PER_LIST),
   }
 }
 
@@ -125,9 +130,9 @@ export async function completeOnboarding(userId: string): Promise<Profile> {
 
 /*
  * Liked topics become the user's declared interests (PUT /tags, used by the
- * For You algorithm). Liked and disliked are both kept in preferences, so the
- * pop-up and Profile can show them again. Names the database doesn't have
- * any more are dropped from both.
+ * For You algorithm). Liked and disliked are both kept in preferences. Only
+ * allowed before onboarding is completed; afterwards the backend refuses.
+ * Names the database doesn't have any more are dropped from both.
  */
 export async function saveTopics(
   userId: string,

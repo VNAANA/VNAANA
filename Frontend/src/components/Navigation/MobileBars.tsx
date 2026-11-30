@@ -9,7 +9,6 @@ import { MAIN_PAGES } from './mainPages'
 import type { MainPage } from './mainPages'
 import { SearchField } from './SearchField'
 import { TopicsSheet } from './TopicsSheet'
-import { TopicPreferencesDialog } from '../TopicPreferences/TopicPreferencesDialog'
 import styles from './Navigation.module.css'
 
 /* Top bar for screens under 820px: logo + search. */
@@ -35,8 +34,8 @@ export function MobileTabBar({
   current,
 }: TabBarProps) {
   const { t } = useStrings()
-  // Topics opens a sheet; its Edit swaps the sheet for the topic preferences pop-up.
-  const [open, setOpen] = useState<'none' | 'topics' | 'editTopics'>('none')
+  // Topics opens a sheet with the topic list.
+  const [topicsOpen, setTopicsOpen] = useState(false)
   return (
     <nav className={styles.tabBar} aria-label={t.nav.main}>
       <ul>
@@ -57,8 +56,8 @@ export function MobileTabBar({
             type="button"
             className={styles.tab}
             aria-haspopup="dialog"
-            aria-expanded={open === 'topics'}
-            onClick={() => setOpen('topics')}
+            aria-expanded={topicsOpen}
+            onClick={() => setTopicsOpen(true)}
           >
             <LayoutGrid size={22} aria-hidden="true" />
             {t.nav.topics}
@@ -89,16 +88,7 @@ export function MobileTabBar({
         </li>
       </ul>
 
-      {open === 'topics' && (
-        <TopicsSheet
-          canEdit={!!account}
-          onEdit={() => setOpen('editTopics')}
-          onClose={() => setOpen('none')}
-        />
-      )}
-      {account && open === 'editTopics' && (
-        <TopicPreferencesDialog mode="edit" onClose={() => setOpen('none')} />
-      )}
+      {topicsOpen && <TopicsSheet onClose={() => setTopicsOpen(false)} />}
     </nav>
   )
 }

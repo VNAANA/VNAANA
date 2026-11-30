@@ -9,26 +9,16 @@ import { TopicPreferencesEditor } from './TopicPreferencesEditor'
 import type { TopicLists } from './TopicPreferencesEditor'
 import styles from './TopicPreferences.module.css'
 
-type Props = {
-  /**
-   * "prompt": shown while the profile's onboarding is not completed. Save and
-   *   "Skip for now" both complete onboarding; the pop-up then closes by itself.
-   * "edit": opened from the sidebar's Edit link ("Cancel" just closes it).
-   */
-  mode?: 'prompt' | 'edit'
-  /** Called after a successful Save, or Cancel/Escape in edit mode. */
-  onClose?: () => void
-}
-
 /*
- * Pop-up that asks which topics the user likes and dislikes. Liked topics are
- * saved with PUT /users/{id}/tags, both lists with PUT /users/{id}/preferences.
- * A native modal <dialog> keeps focus inside and closes on Escape (same as Skip/Cancel).
+ * The one-time onboarding pop-up that asks which topics the user likes and
+ * dislikes. App shows it while the profile's onboarding is not completed.
+ * Save stores the topics (liked ones with PUT /users/{id}/tags, both lists with
+ * PUT /users/{id}/preferences) and completes onboarding; "Skip for now" only
+ * completes onboarding. Either way the pop-up then closes by itself and the
+ * topics can't be changed afterwards.
+ * A native modal <dialog> keeps focus inside and closes on Escape (same as Skip).
  */
-export function TopicPreferencesDialog({
-  mode = 'prompt',
-  onClose = () => {},
-}: Props) {
+export function TopicPreferencesDialog() {
   const { t } = useStrings()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [draft, setDraft] = useState<TopicLists>(
@@ -51,7 +41,6 @@ export function TopicPreferencesDialog({
     setFailed(false)
     try {
       await action()
-      onClose()
     } catch {
       setFailed(true)
       setPending(null)
@@ -61,12 +50,11 @@ export function TopicPreferencesDialog({
   const save = () =>
     run('save', async () => {
       await setTopicPreferences(draft)
-      if (mode === 'prompt') await finishOnboarding()
+      await finishOnboarding()
     })
 
-  // Skipping the first-time prompt saves no topics, only completes onboarding so it isn't asked again.
-  const dismiss = () =>
-    mode === 'prompt' ? run('skip', finishOnboarding) : onClose()
+  // Skipping saves no topics, only completes onboarding so it isn't asked again.
+  const skip = () => run('skip', finishOnboarding)
 
   return (
     <dialog
@@ -78,7 +66,7 @@ export function TopicPreferencesDialog({
       onCancel={(event) => {
         // Let React unmount the dialog instead of the browser closing it underneath us.
         event.preventDefault()
-        void dismiss()
+        void skip()
       }}
     >
       <h2 id="topic-dialog-title" className={styles.title}>
@@ -98,10 +86,10 @@ export function TopicPreferencesDialog({
         <button
           type="button"
           className={styles.skip}
-          onClick={() => void dismiss()}
+          onClick={() => void skip()}
           disabled={busy}
         >
-          {mode === 'edit' ? t.topicPrefs.cancel : t.topicPrefs.skip}
+          {t.topicPrefs.skip}
         </button>
         <button
           type="button"

@@ -69,21 +69,3 @@ export function retryTags() {
   update(LOADING)
   loadTags().catch(() => {})
 }
-
-/*
- * Tags in the order the user cares about: liked first, then the rest,
- * disliked last. Within each group they keep the given order (by name).
- */
-export function orderByPreference<T extends { name: string }>(
-  tags: readonly T[],
-  preferences: { liked: readonly string[]; disliked: readonly string[] },
-): T[] {
-  const rank = (tag: T) =>
-    preferences.liked.includes(tag.name)
-      ? 0
-      : preferences.disliked.includes(tag.name)
-        ? 2
-        : 1
-  // Array.prototype.sort is stable, so each group stays in name order.
-  return [...tags].sort((a, b) => rank(a) - rank(b))
-}

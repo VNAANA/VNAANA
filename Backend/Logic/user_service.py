@@ -6,7 +6,11 @@ from Backend.Logic.Algorithm.reactions import current_reactions
 from Backend.Logic.domain.engagement_event import EngagementEvent
 from Backend.Logic.domain.story_reaction import Reaction, StoryReaction
 from Backend.Logic.domain.user import User
-from Backend.Logic.exceptions import ConsentRequiredError, NotFoundError
+from Backend.Logic.exceptions import (
+    ConflictError,
+    ConsentRequiredError,
+    NotFoundError,
+)
 from Backend.Logic.ports.algorithm_repository import AlgorithmRepository
 from Backend.Logic.ports.article_repository import ArticleRepository
 from Backend.Logic.ports.engagement_event_repository import (
@@ -91,11 +95,23 @@ class UserService:
         changes: dict[str, Any],
     ) -> User:
         user = self.get_user(user_id)
+        self._require_topics_editable(user, changes)
 
         return self.users.update(
             user,
             **changes,
         )
+
+    @staticmethod
+    def _require_topics_editable(user: User, changes: dict[str, Any]) -> None:
+        """Topics are picked once, in the onboarding pop-up. After that they
+        are fixed, and onboarding cannot be reopened."""
+        if not user.onboarding_completed:
+            return
+        if "preferences" in changes:
+            raise ConflictError("Topics can only be chosen during onboarding.")
+        if changes.get("onboarding_completed") is False:
+            raise ConflictError("Onboarding has already been completed.")
 
     def set_consent(
         self,
@@ -144,6 +160,8 @@ class UserService:
         tag_ids: list[uuid.UUID],
     ) -> list[uuid.UUID]:
         user = self.get_user(user_id)
+        if user.onboarding_completed:
+            raise ConflictError("Topics can only be chosen during onboarding.")
 
         found = {tag.id for tag in self.tags.get_many(tag_ids)}
 

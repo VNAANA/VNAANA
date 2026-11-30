@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 const frontendRoot = fileURLToPath(new URL('../../../Frontend', import.meta.url))
 const sports = 'c562c116-8f53-5d76-9cd1-30361bd511e1'
 const domestic = '9bfd4082-3315-55ba-82b6-66d75e63a667'
-let server, explore, tags, display, strings
+let server, explore, display, strings
 
 // Load the application's actual TypeScript modules.
 before(async () => {
@@ -22,7 +22,6 @@ before(async () => {
     }],
   })
   explore = await server.ssrLoadModule('/src/utils/explore.ts')
-  tags = await server.ssrLoadModule('/src/utils/tags.ts')
   display = await server.ssrLoadModule('/src/data/tags.ts')
   strings = (await server.ssrLoadModule('/src/data/strings.ts')).STRINGS
 })
@@ -47,17 +46,6 @@ test('anything in the hash that is not a tag ID is ignored', () => {
 
 test('the sidebar link opens Explore filtered by that one tag', () => {
   assert.equal(explore.exploreTagHash(sports), `#explore?tags=${sports}`)
-})
-
-test('liked tags come first and disliked tags last, each group in name order', () => {
-  const all = ['Climate', 'Culture', 'Economy', 'Health', 'Politics', 'Sports'].map((name) => ({ name }))
-  const ordered = tags.orderByPreference(all, { liked: ['Sports', 'Culture'], disliked: ['Climate', 'Politics'] })
-  assert.deepEqual(ordered.map((tag) => tag.name), ['Culture', 'Sports', 'Economy', 'Health', 'Climate', 'Politics'])
-})
-
-test('without preferences the order is unchanged', () => {
-  const all = [{ name: 'B' }, { name: 'A' }]
-  assert.deepEqual(tags.orderByPreference(all, { liked: [], disliked: [] }), all)
 })
 
 test('every database tag has its own icon and a Dutch name', () => {

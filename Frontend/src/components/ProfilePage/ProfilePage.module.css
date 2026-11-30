@@ -17,7 +17,7 @@
 
 /*
  * The login frame centres the card vertically, which makes it jump when a
- * tab's panel is taller or shorter. Keep it at the top instead.
+ * section grows (e.g. the password form opens). Keep it at the top instead.
  */
 .page .main {
   align-items: start;
@@ -39,7 +39,7 @@
   }
 }
 
-/* Keep the scrollbar's space when only one tab is long enough to scroll, so the card doesn't shift sideways. */
+/* Keep the scrollbar's space so the card doesn't shift sideways when the page starts to scroll. */
 :global(html):has(.page) {
   scrollbar-gutter: stable;
 }
@@ -48,7 +48,7 @@
   composes: card from '../LoginPage/LoginPage.module.css';
 }
 
-/* Wider than the login card: the tabs and topic lists need the room on desktop.
+/* Wider than the login card, for the account sections on desktop.
    Two classes so it wins over the composed login card whatever order the CSS loads in. */
 .main .card {
   max-width: 640px;
@@ -64,68 +64,6 @@
 
 .notice {
   composes: notice from '../LoginPage/LoginPage.module.css';
-}
-
-/* ---------- Tabs ---------- */
-
-/* One row along the top; scrolls sideways if more tabs are added than fit. */
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin-top: 20px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
-}
-
-.tab {
-  flex: none;
-  position: relative;
-  min-height: var(--tap);
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-ui) var(--radius-ui) 0 0;
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.tab:hover {
-  color: var(--ink);
-  background: var(--surface-2);
-}
-
-.tab[aria-selected='true'] {
-  color: var(--ink);
-}
-
-/* The active tab's underline sits on the row's bottom border. */
-.tab[aria-selected='true']::after {
-  content: '';
-  position: absolute;
-  inset: auto 8px 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--accent);
-}
-
-.tab:focus-visible {
-  outline-offset: -2px;
-}
-
-.panel {
-  margin-top: 20px;
-}
-
-/* The panel's first block starts right under the tabs, without a divider. */
-.panel > :first-child {
-  margin-top: 0;
-  padding-top: 0;
-  border-top: 0;
 }
 
 /* ---------- Who you are ---------- */
@@ -190,7 +128,7 @@
   color: var(--muted);
 }
 
-.topicsError {
+.errorText {
   font-size: 14px;
   font-weight: 600;
   color: var(--error);

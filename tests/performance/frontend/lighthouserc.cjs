@@ -8,7 +8,6 @@ const authenticatedUrls = [
   `${baseUrl}/`,
   `${baseUrl}/#explore`,
   `${baseUrl}/#profile`,
-  `${baseUrl}/#profile?tab=topics`,
 ]
 
 if (authenticatedUrls.length && !authState) {

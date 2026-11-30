@@ -35,8 +35,6 @@ const en = {
     forYou: 'For You',
     explore: 'Explore',
     topics: 'Topics',
-    edit: 'Edit',
-    editTopics: 'Edit topics',
     closeTopics: 'Close topics',
     viewProfile: ', view profile',
     profile: 'Profile',
@@ -136,21 +134,20 @@ const en = {
   topicPrefs: {
     title: 'What news do you want?',
     intro:
-      'Pick topics you like and topics you’d rather see less of. A topic can be in only one list.',
+      'Pick up to 3 topics you like and up to 3 you’d rather see less of. A topic can be in only one list. You can only choose these once.',
     liked: 'Liked topics',
-    likedHint: 'Shown first in your feed and sidebar.',
+    likedHint: 'You’ll see more of these.',
     disliked: 'Disliked topics',
     dislikedHint: 'You’ll see less of these.',
+    /** Shown under each list, e.g. "2 of 3 chosen" */
+    chosen: (count: number, max: number) => `${count} of ${max} chosen`,
+    limitReached: '(limit reached)',
     inLiked: '(already in liked topics)',
     inDisliked: '(already in disliked topics)',
     save: 'Save topics',
     saving: 'Saving…',
     saveFailed: 'Could not save your topics. Please try again.',
     skip: 'Skip for now',
-    cancel: 'Cancel',
-    profileHint: 'Changes are saved straight away.',
-    likedMark: '(liked)',
-    dislikedMark: '(disliked)',
     tagsLoading: 'Loading topics…',
     tagsFailed: 'We couldn’t load the topics.',
     retry: 'Try again',
@@ -198,11 +195,6 @@ const en = {
       incorrect: 'Check your current password and try again.',
       failed:
         'Could not save the password. Check your verification code or sign in again and retry.',
-    },
-    tabs: {
-      label: 'Profile sections',
-      settings: 'Profile settings',
-      topics: 'Topics',
     },
     notLoggedIn: {
       before: 'You’re not logged in. ',
@@ -402,8 +394,6 @@ const nl: Strings = {
     forYou: 'Voor jou',
     explore: 'Ontdekken',
     topics: 'Onderwerpen',
-    edit: 'Bewerken',
-    editTopics: 'Onderwerpen bewerken',
     closeTopics: 'Onderwerpen sluiten',
     viewProfile: ', profiel bekijken',
     profile: 'Profiel',
@@ -501,11 +491,13 @@ const nl: Strings = {
   topicPrefs: {
     title: 'Welk nieuws wil je zien?',
     intro:
-      'Kies onderwerpen die je leuk vindt en onderwerpen waar je minder van wilt zien. Een onderwerp kan maar in één lijst staan.',
+      'Kies maximaal 3 onderwerpen die je leuk vindt en maximaal 3 waar je minder van wilt zien. Een onderwerp kan maar in één lijst staan. Je kunt dit maar één keer kiezen.',
     liked: 'Leuke onderwerpen',
-    likedHint: 'Komen als eerste in je feed en zijbalk.',
+    likedHint: 'Hier zie je meer van.',
     disliked: 'Minder leuke onderwerpen',
     dislikedHint: 'Hier zie je minder van.',
+    chosen: (count, max) => `${count} van ${max} gekozen`,
+    limitReached: '(maximum bereikt)',
     inLiked: '(staat al bij leuke onderwerpen)',
     inDisliked: '(staat al bij minder leuke onderwerpen)',
     save: 'Onderwerpen opslaan',
@@ -513,10 +505,6 @@ const nl: Strings = {
     saveFailed:
       'Je onderwerpen konden niet worden opgeslagen. Probeer het opnieuw.',
     skip: 'Nu overslaan',
-    cancel: 'Annuleren',
-    profileHint: 'Wijzigingen worden meteen opgeslagen.',
-    likedMark: '(leuk)',
-    dislikedMark: '(minder leuk)',
     tagsLoading: 'Onderwerpen worden geladen…',
     tagsFailed: 'We konden de onderwerpen niet laden.',
     retry: 'Opnieuw proberen',
@@ -567,11 +555,6 @@ const nl: Strings = {
       incorrect: 'Controleer je huidige wachtwoord en probeer het opnieuw.',
       failed:
         'Opslaan is mislukt. Controleer je verificatiecode of log opnieuw in.',
-    },
-    tabs: {
-      label: 'Onderdelen van je profiel',
-      settings: 'Profielinstellingen',
-      topics: 'Onderwerpen',
     },
     notLoggedIn: {
       before: 'Je bent niet ingelogd. ',

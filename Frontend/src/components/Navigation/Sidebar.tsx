@@ -1,10 +1,8 @@
-import { useState } from 'react'
 import { ChevronRight, LogIn } from 'lucide-react'
 import { useStrings } from '../../hooks/useStrings'
 import type { Account } from '../../utils/account'
 import { AccountAvatar } from '../AccountAvatar/AccountAvatar'
 import { Skeleton } from '../Skeleton/Skeleton'
-import { TopicPreferencesDialog } from '../TopicPreferences/TopicPreferencesDialog'
 import { Logo } from './Logo'
 import { MAIN_PAGES } from './mainPages'
 import type { MainPage } from './mainPages'
@@ -22,7 +20,6 @@ type Props = {
 
 export function Sidebar({ account, checkingSession, current }: Props) {
   const { t } = useStrings()
-  const [editingTopics, setEditingTopics] = useState(false)
   return (
     <aside className={styles.sidebar}>
       <Logo />
@@ -53,18 +50,6 @@ export function Sidebar({ account, checkingSession, current }: Props) {
           <h2 id="topics-heading" className={styles.sectionTitle}>
             {t.nav.topics}
           </h2>
-          {/* Customising topics is only for signed-in users. */}
-          {account && (
-            <button
-              type="button"
-              className={styles.editLink}
-              aria-label={t.nav.editTopics}
-              aria-haspopup="dialog"
-              onClick={() => setEditingTopics(true)}
-            >
-              {t.nav.edit}
-            </button>
-          )}
         </div>
         <TopicLinks />
       </section>
@@ -106,13 +91,6 @@ export function Sidebar({ account, checkingSession, current }: Props) {
           </a>
         )}
       </div>
-
-      {account && editingTopics && (
-        <TopicPreferencesDialog
-          mode="edit"
-          onClose={() => setEditingTopics(false)}
-        />
-      )}
     </aside>
   )
 }
