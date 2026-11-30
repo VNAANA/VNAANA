@@ -15,3 +15,4 @@ class User:
     auth_subject: str
     affinity_updated_at: datetime | None
     onboarding_completed: bool = False
+    is_admin: bool = False

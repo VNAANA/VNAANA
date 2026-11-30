@@ -34,6 +34,7 @@ class UserRepository(UserRepositoryPort):
             auth_subject=user.auth_subject,
             affinity_updated_at=user.affinity_updated_at,
             onboarding_completed=user.onboarding_completed,
+            is_admin=user.is_admin,
         )
 
     def get(self, user_id: uuid.UUID) -> User | None:

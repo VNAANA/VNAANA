@@ -38,6 +38,9 @@ class User(Base):
     onboarding_completed: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    is_admin: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
 
     tags: Mapped[list["UserTag"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True

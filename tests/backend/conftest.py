@@ -33,7 +33,9 @@ def users() -> FakeUserRepository:
 
 @pytest.fixture
 def algorithm_service(repo, users) -> AlgorithmService:
-    return AlgorithmService(algorithm=repo, users=users)
+    # No neutral picks: these tests check the plain ranking. The explore
+    # tests build their own service with the real chance.
+    return AlgorithmService(algorithm=repo, users=users, explore_chance=0)
 
 
 @pytest.fixture

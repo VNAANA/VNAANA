@@ -36,6 +36,7 @@ def client(db, new_session, monkeypatch):
     from Backend.database import get_db
     from Backend.main import app
     from Backend.Presentation.auth import get_authenticated_subject, get_optional_subject
+    from Backend.Presentation.dependencies import DbSession, get_algorithm_service
 
     def one_session_per_request():
         # Like Backend.database.get_db, but inside the test's transaction.
@@ -49,10 +50,19 @@ def client(db, new_session, monkeypatch):
         finally:
             session.close()
 
+    # No neutral picks: these tests check the order the scores give, and
+    # random picks (seeded on the user id, which differs every run) would
+    # move stories around.
+    def without_neutral_picks(db: DbSession):
+        service = get_algorithm_service(db)
+        service.explore_chance = 0
+        return service
+
     previous = app.dependency_overrides.copy()
     app.dependency_overrides[get_db] = one_session_per_request
     app.dependency_overrides[get_authenticated_subject] = lambda: SUBJECT
     app.dependency_overrides[get_optional_subject] = lambda: SUBJECT
+    app.dependency_overrides[get_algorithm_service] = without_neutral_picks
     try:
         with TestClient(app) as test_client:
             yield test_client
