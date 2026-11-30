@@ -91,6 +91,15 @@ class FakeAlgorithmRepository:
             if s.status == StoryStatus.published and s.last_updated_at >= since
         ]
 
+    def list_last_event_per_story(
+        self, user_id: uuid.UUID, since: datetime, before: datetime
+    ) -> dict[uuid.UUID, datetime]:
+        last: dict[uuid.UUID, datetime] = {}
+        for e in self.events:
+            if e.user_id == user_id and e.story_id is not None and since <= e.occurred_at < before:
+                last[e.story_id] = max(e.occurred_at, last.get(e.story_id, e.occurred_at))
+        return last
+
     def get_story_tags(self, story_ids: list[uuid.UUID]) -> StoryTags:
         return {sid: self.story_tags[sid] for sid in story_ids if sid in self.story_tags}
 

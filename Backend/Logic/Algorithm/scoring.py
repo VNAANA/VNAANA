@@ -28,6 +28,9 @@ from Backend.Logic.domain.story_reaction import Reaction, StoryReaction
 # Likes and dislikes are engagement events too, but they are not in
 # EVENT_WEIGHTS: only a story's latest one counts (Algorithm/reactions.py),
 # with REACTION_WEIGHTS, so tapping like twice is not two likes.
+#
+# story_seen is missing on purpose: a card being on screen says nothing about
+# interest. It only takes the story out of "For you" (Algorithm/checked_off.py).
 
 EVENT_WEIGHTS: dict[str, float] = {
     "share": 5,

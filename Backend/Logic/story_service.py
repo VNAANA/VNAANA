@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from Backend.Logic.domain.feed import Feed, RankedStory
+from Backend.Logic.domain.feed import Feed
 from Backend.Logic.domain.story import Story, StoryCard, StoryDetails, StoryStatus
 from Backend.Logic.domain.story_translation import StoryTranslation
 from Backend.Logic.exceptions import (
@@ -89,10 +89,7 @@ class StoryService:
         cards = self.stories.to_cards([ranked.story for ranked in feed.stories])
         return Feed(
             feed.status,
-            [
-                RankedStory(card, ranked.score)
-                for card, ranked in zip(cards, feed.stories)
-            ],
+            [replace(ranked, story=card) for card, ranked in zip(cards, feed.stories)],
         )
 
     @staticmethod
@@ -184,10 +181,7 @@ class StoryService:
 
         return Feed(
             feed.status,
-            [
-                RankedStory(card, ranked.score)
-                for card, ranked in zip(cards, feed.stories)
-            ],
+            [replace(ranked, story=card) for card, ranked in zip(cards, feed.stories)],
         )
 
     def translate_story(

@@ -15,7 +15,7 @@ import uuid
 from collections import defaultdict
 from datetime import datetime
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from Backend.Dal.models import (
@@ -255,6 +255,26 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
         )
 
         return [StoryRepository._to_domain(story) for story in self.db.scalars(stmt)]
+
+    def list_last_event_per_story(
+        self, user_id: uuid.UUID, since: datetime, before: datetime
+    ) -> dict[uuid.UUID, datetime]:
+        # Uses the same (user_id, occurred_at) index as list_events_since.
+        stmt = (
+            select(
+                EngagementEventModel.story_id,
+                func.max(EngagementEventModel.occurred_at),
+            )
+            .where(
+                EngagementEventModel.user_id == user_id,
+                EngagementEventModel.story_id.is_not(None),
+                EngagementEventModel.occurred_at >= since,
+                EngagementEventModel.occurred_at < before,
+            )
+            .group_by(EngagementEventModel.story_id)
+        )
+
+        return {story_id: last for story_id, last in self.db.execute(stmt)}
 
     # ---- both ----------------------------------------------------------------------
 

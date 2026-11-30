@@ -420,6 +420,48 @@ def test_only_recent_published_stories_are_candidates(db, repo):
     assert {story.id for story in candidates} == {fresh.id, edge.id}
 
 
+def test_last_event_per_story_is_the_latest_one_of_any_type(db, repo):
+    user = add_user(db)
+    story = add_story(db)
+    add_event(db, user, story, "story_seen", NOW - timedelta(hours=5))
+    add_event(db, user, story, "like", NOW - timedelta(hours=2))
+    add_event(db, user, story, "read_complete", NOW - timedelta(hours=3))
+
+    last = repo.list_last_event_per_story(user.id, SINCE, before=NOW)
+
+    # Postgres returns it in the server's time zone; aware datetimes compare the moment.
+    assert last == {story.id: NOW - timedelta(hours=2)}
+
+
+def test_the_story_seen_event_type_is_seeded(db, repo):
+    """The frontend can only send story_seen once the migration added it."""
+    user = add_user(db)
+    story = add_story(db)
+    add_event(db, user, story, "story_seen", NOW - timedelta(hours=1))
+
+    assert story.id in repo.list_last_event_per_story(user.id, SINCE, before=NOW)
+
+
+def test_last_event_per_story_only_counts_events_between_since_and_before(db, repo):
+    user = add_user(db)
+    too_old, edge, this_hour = add_story(db), add_story(db), add_story(db)
+    add_event(db, user, too_old, occurred=SINCE - timedelta(seconds=1))
+    add_event(db, user, edge, occurred=SINCE)
+    add_event(db, user, this_hour, occurred=NOW)  # `before` itself is excluded
+
+    last = repo.list_last_event_per_story(user.id, SINCE, before=NOW)
+
+    assert set(last) == {edge.id}
+
+
+def test_last_event_per_story_leaves_other_users_alone(db, repo):
+    user, other = add_user(db), add_user(db)
+    story = add_story(db)
+    add_event(db, other, story, occurred=NOW - timedelta(hours=1))
+
+    assert repo.list_last_event_per_story(user.id, SINCE, before=NOW) == {}
+
+
 # ---- both -----------------------------------------------------------------------------
 
 
