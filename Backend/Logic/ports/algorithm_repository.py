@@ -81,6 +81,14 @@ class AlgorithmRepository(Protocol):
         """Published stories with last_updated_at >= since."""
         ...
 
+    def list_last_event_per_story(
+        self, user_id: uuid.UUID, since: datetime, before: datetime
+    ) -> dict[uuid.UUID, datetime]:
+        """story_id → occurred_at of the user's latest event on that story,
+        any event type, counting only events with since <= occurred_at < before.
+        Events without a story are left out."""
+        ...
+
     # ---- both ----------------------------------------------------------------------
 
     def get_story_tags(self, story_ids: list[uuid.UUID]) -> StoryTags:

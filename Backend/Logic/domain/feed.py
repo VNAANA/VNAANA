@@ -15,6 +15,9 @@ class FeedStatus(str, enum.Enum):
 class RankedStory:
     story: Story
     score: float  # kept so we can later explain to a user why they see a story
+    # True for a neutral story mixed in to test the user's interest. Backend
+    # only: the API response leaves it out, so the user can't tell.
+    explore: bool = False
 
 
 @dataclass(frozen=True)

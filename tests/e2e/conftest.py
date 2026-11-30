@@ -23,7 +23,7 @@ from playwright.sync_api import expect
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from Backend.Dal.models import Article, Base, Provider, Story, StoryArticle, StoryStatus
+from Backend.Dal.models import Article, Provider, Story, StoryArticle, StoryStatus
 from tests.local_supabase import ROOT, migrate, port_in_use, read_local_supabase
 from tests.e2e.support import (
     API_PORT,
@@ -44,15 +44,37 @@ def supabase() -> dict[str, str]:
     """URLs and keys of the local Supabase, read from the Supabase CLI."""
     return read_local_supabase()
 
+# Everything the migrations put in `public`: every table (alembic_version
+# included) and the enum types. Supabase's own tables live in other schemas
+# (auth, storage, ...), so those stay. Read from the database, not from
+# Base.metadata: a table a newer migration removed (article_translations) is
+# no longer in the models, and would otherwise block dropping the tables it
+# points to.
+DROP_APP_SCHEMA = """
+DO $$
+DECLARE item record;
+BEGIN
+    FOR item IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+        EXECUTE format('DROP TABLE IF EXISTS public.%I CASCADE', item.tablename);
+    END LOOP;
+    FOR item IN
+        SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+        WHERE n.nspname = 'public' AND t.typtype = 'e'
+    LOOP
+        EXECUTE format('DROP TYPE IF EXISTS public.%I CASCADE', item.typname);
+    END LOOP;
+END $$;
+"""
+
+
 @pytest.fixture(scope="session")
 def database(supabase):
     """A clean database built by the real migrations, with the test stories in it."""
     engine = create_engine(supabase["db_url"])
 
     # Drop the app's tables (not Supabase's own) and rebuild them with Alembic.
-    Base.metadata.drop_all(engine)
     with engine.begin() as connection:
-        connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        connection.execute(text(DROP_APP_SCHEMA))
     migrate(supabase["db_url"])
 
     # Tags come from a migration; the feed shows published stories, each led

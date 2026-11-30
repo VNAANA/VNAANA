@@ -222,6 +222,8 @@ class PlaygroundApp(tk.Tk):
         self.service = AlgorithmService(
             PlaygroundAlgorithmRepository(self.world),
             PlaygroundUserRepository(self.world),
+            # No neutral picks: the feed here shows the pure ranking, highest first.
+            explore_chance=0,
         )
 
         self.last_picks: list[str] = []
