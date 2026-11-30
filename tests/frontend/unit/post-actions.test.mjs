@@ -33,3 +33,13 @@ test('like, dislike, not interested and save need an account', () => {
 test('share works without an account', () => {
   assert.equal(reactionBar.ACCOUNT_ACTIONS.includes('share'), false)
 })
+
+test('like, dislike and not interested also need personalisation consent', () => {
+  assert.deepEqual([...reactionBar.PERSONALISATION_ACTIONS].sort(), ['dislike', 'like', 'notInterested'])
+})
+
+test('save and share work after denying personalisation', () => {
+  for (const kind of ['save', 'share']) {
+    assert.equal(reactionBar.PERSONALISATION_ACTIONS.includes(kind), false, kind)
+  }
+})

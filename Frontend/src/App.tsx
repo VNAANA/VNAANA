@@ -10,8 +10,7 @@ import { Sidebar } from './components/Navigation/Sidebar'
 import { ProfilePage } from './components/ProfilePage/ProfilePage'
 import { RegisterPage } from './components/RegisterPage/RegisterPage'
 import { useHash } from './hooks/useHash'
-import { TopicPreferencesDialog } from './components/TopicPreferences/TopicPreferencesDialog'
-import { ConsentDialog } from './components/ConsentDialog/ConsentDialog'
+import { OnboardingDialog } from './components/Onboarding/OnboardingDialog'
 import { useAuth } from './hooks/useAuth'
 import { useTopicPreferences } from './hooks/useTopicPreferences'
 import { useFeedStories } from './hooks/useFeedStories'
@@ -69,29 +68,25 @@ export default function App() {
     )
   }, [])
 
-  // After login or registration, once the backend profile is loaded:
-  // 1. no consent yet → the required consent pop-up, on every page;
-  // 2. then, until onboarding is completed → the topic pop-up on the feed or Explore.
-  const profileLoaded = auth.session !== null && topicState.userId !== null
-  const consentPrompt = profileLoaded && !topicState.analyticsConsent && (
-    <ConsentDialog />
-  )
-  const topicPrompt = profileLoaded &&
-    topicState.analyticsConsent &&
-    !topicState.onboardingCompleted && <TopicPreferencesDialog />
+  // Onboarding, after login or registration, once the backend profile is loaded
+  // and until it is completed: one pop-up with two slides, consent (Accept /
+  // Deny) and then topics. Saving or skipping the topics completes it.
+  const onboardingPrompt = auth.session !== null &&
+    topicState.userId !== null &&
+    !topicState.onboardingCompleted && <OnboardingDialog />
 
   if (hash === '#login')
     return (
       <>
         <LoginPage auth={auth} />
-        {consentPrompt}
+        {onboardingPrompt}
       </>
     )
   if (hash === '#sign-up')
     return (
       <>
         <RegisterPage auth={auth} />
-        {consentPrompt}
+        {onboardingPrompt}
       </>
     )
   // "#profile", also with an old "?tab=…" left in a bookmark.
@@ -99,7 +94,7 @@ export default function App() {
     return (
       <>
         <ProfilePage auth={auth} />
-        {consentPrompt}
+        {onboardingPrompt}
       </>
     )
 
@@ -123,8 +118,7 @@ export default function App() {
           checkingSession={auth.checkingSession}
           current="explore"
         />
-        {consentPrompt}
-        {topicPrompt}
+        {onboardingPrompt}
       </div>
     )
   }
@@ -256,8 +250,7 @@ export default function App() {
         checkingSession={auth.checkingSession}
         current="forYou"
       />
-      {consentPrompt}
-      {topicPrompt}
+      {onboardingPrompt}
     </div>
   )
 }

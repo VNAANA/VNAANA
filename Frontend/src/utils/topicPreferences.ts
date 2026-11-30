@@ -6,7 +6,7 @@
 import {
   cleanTopics,
   completeOnboarding,
-  giveAnalyticsConsent,
+  saveConsent,
   saveTopics,
 } from './profileApi'
 import type { Profile, TopicLists } from './profileApi'
@@ -18,9 +18,13 @@ type State = {
   preferences: TopicLists
   /** Backend profile ID; null while signed out or before the profile has loaded. */
   userId: string | null
-  /** False until the user agreed in the registration form or the consent pop-up. Required to use the app. */
+  /**
+   * The user's answer to personalisation: true = accepted (For You is
+   * personalised), false = denied or not answered yet (For You stays anonymous,
+   * like signed out). Changeable later on the profile page.
+   */
   analyticsConsent: boolean
-  /** False until the user saved or skipped the topic pop-up. */
+  /** False until onboarding is done: both slides, consent and then topics (saved or skipped). */
   onboardingCompleted: boolean
 }
 
@@ -64,12 +68,13 @@ export function loadTopicState(profile: Profile) {
   })
 }
 
-/** The consent pop-up: the user ticked the box. */
-export async function agreeToConsent(): Promise<void> {
+/** Accept (true) or deny (false) personalisation: onboarding slide 1 or the profile switch. */
+export async function setConsent(consent: boolean): Promise<void> {
   const userId = state.userId
   if (!userId) throw new Error('Not signed in')
-  await giveAnalyticsConsent(userId)
-  if (state.userId === userId) update({ ...state, analyticsConsent: true })
+  const profile = await saveConsent(userId, consent)
+  if (state.userId === userId)
+    update({ ...state, analyticsConsent: profile.analyticsConsent })
 }
 
 /** Called by useAuth when the user signs out. */

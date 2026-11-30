@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { Logo } from '../Navigation/Logo'
 import { GoogleIcon } from '../LoginPage/GoogleIcon'
 import { startGoogleSignIn } from '../../utils/googleSignIn'
@@ -19,10 +19,9 @@ type Field =
   | 'email'
   | 'password'
   | 'confirmPassword'
-  | 'consent'
-type TextField = Exclude<Field, 'consent'>
 type Errors = Partial<Record<Field, RegisterError>>
-type Form = Record<TextField, string> & { consent: boolean }
+/* Personalisation consent isn't asked here: onboarding asks every new user, the same as Google sign-ups. */
+type Form = Record<Field, string>
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD = 8
@@ -33,7 +32,6 @@ const FIELD_ORDER: Field[] = [
   'email',
   'password',
   'confirmPassword',
-  'consent',
 ]
 
 function validate(form: Form): Errors {
@@ -48,7 +46,6 @@ function validate(form: Form): Errors {
   if (!form.confirmPassword) errors.confirmPassword = 'confirmPasswordMissing'
   else if (form.confirmPassword !== form.password)
     errors.confirmPassword = 'passwordMismatch'
-  if (!form.consent) errors.consent = 'consentMissing'
   return errors
 }
 
@@ -61,7 +58,6 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
     email: '',
     password: '',
     confirmPassword: '',
-    consent: false,
   })
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
@@ -74,7 +70,7 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
     headingRef.current?.focus()
   }, [])
 
-  const update = (field: TextField, value: string) =>
+  const update = (field: Field, value: string) =>
     setForm((current) => ({ ...current, [field]: value }))
 
   const onSubmit = async (event: FormEvent) => {
@@ -118,7 +114,7 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
     }
   }
 
-  // Google skips this form; the consent pop-up after sign-in asks for consent if the profile lacks it.
+  // Google skips this form; onboarding after sign-in asks for consent and topics, as for email sign-ups.
   const onGoogle = async () => {
     setNotice('openingGoogle')
     if (!(await startGoogleSignIn())) setNotice('googleFailed')
@@ -145,7 +141,7 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
   }
 
   const textField = (
-    field: Exclude<TextField, 'password' | 'confirmPassword'>,
+    field: Exclude<Field, 'password' | 'confirmPassword'>,
     label: string,
     autoComplete: string,
     type = 'text',
@@ -285,29 +281,6 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
               <p id="register-language-hint" className={styles.hint}>
                 {t.register.languageHint}
               </p>
-            </div>
-
-            <div className={styles.field}>
-              <label className={styles.consent}>
-                <input
-                  ref={setRef('consent')}
-                  type="checkbox"
-                  checked={form.consent}
-                  onChange={(event) =>
-                    setForm((current) => ({
-                      ...current,
-                      consent: event.target.checked,
-                    }))
-                  }
-                  aria-invalid={errors.consent ? true : undefined}
-                  aria-describedby={describedBy('consent')}
-                />
-                <span className={styles.box} aria-hidden="true">
-                  {form.consent && <Check size={16} />}
-                </span>
-                <span>{t.register.consent}</span>
-              </label>
-              {errorText('consent')}
             </div>
 
             <button

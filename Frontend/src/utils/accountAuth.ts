@@ -7,7 +7,6 @@ type Registration = {
   firstName: string
   lastName: string
   language: string
-  consent: boolean
 }
 
 export function registerWithPassword(form: Registration) {
@@ -23,7 +22,6 @@ export function registerWithPassword(form: Registration) {
         family_name: family,
         full_name: given + ' ' + family,
         language: form.language,
-        personalization_consent: form.consent,
       },
     },
   })

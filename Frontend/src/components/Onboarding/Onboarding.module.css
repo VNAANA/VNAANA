@@ -1,0 +1,77 @@
+/* Same pop-up look as before: the shared styles live with the topic editor. */
+.dialog {
+  composes: dialog from '../TopicPreferences/TopicPreferences.module.css';
+}
+.title {
+  composes: title from '../TopicPreferences/TopicPreferences.module.css';
+}
+.intro {
+  composes: intro from '../TopicPreferences/TopicPreferences.module.css';
+}
+.actions {
+  composes: actions from '../TopicPreferences/TopicPreferences.module.css';
+}
+.save {
+  composes: save from '../TopicPreferences/TopicPreferences.module.css';
+}
+.skip {
+  composes: skip from '../TopicPreferences/TopicPreferences.module.css';
+}
+.error {
+  composes: error from '../TopicPreferences/TopicPreferences.module.css';
+}
+
+/* The title gets focus when the slide changes; it isn't a control, so no ring. */
+.title:focus {
+  outline: none;
+}
+
+/* Back sits on the left, apart from Skip and Save. */
+.back {
+  margin-right: auto;
+}
+
+/* ---------- "Step 1 of 2" and the dots ---------- */
+
+.progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.stepLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dots li {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line-strong);
+  transition: width 0.15s;
+}
+
+.dots li[data-current] {
+  width: 22px;
+  background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots li {
+    transition: none;
+  }
+}

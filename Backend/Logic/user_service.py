@@ -95,7 +95,7 @@ class UserService:
         changes: dict[str, Any],
     ) -> User:
         user = self.get_user(user_id)
-        self._require_topics_editable(user, changes)
+        self._check_onboarding_rules(user, changes)
 
         return self.users.update(
             user,
@@ -103,10 +103,16 @@ class UserService:
         )
 
     @staticmethod
-    def _require_topics_editable(user: User, changes: dict[str, Any]) -> None:
-        """Topics are picked once, in the onboarding pop-up. After that they
-        are fixed, and onboarding cannot be reopened."""
+    def _check_onboarding_rules(user: User, changes: dict[str, Any]) -> None:
+        """Onboarding is the consent question (accept or deny) and then the
+        topics. It can only be completed once consent was answered. Topics are
+        picked once, in onboarding; after that they are fixed, and onboarding
+        cannot be reopened."""
         if not user.onboarding_completed:
+            if changes.get("onboarding_completed") and user.consent_updated_at is None:
+                raise ConflictError(
+                    "Answer the personalisation consent question before completing onboarding."
+                )
             return
         if "preferences" in changes:
             raise ConflictError("Topics can only be chosen during onboarding.")
@@ -118,16 +124,19 @@ class UserService:
         user_id: uuid.UUID,
         consent: bool,
     ) -> User:
+        """Accept (True) or deny (False) personalisation. consent_updated_at
+        records that the user answered, so a first "deny" is stored too."""
         user = self.get_user(user_id)
+        changed = user.analytics_consent != consent
 
-        if user.analytics_consent != consent:
+        if changed or user.consent_updated_at is None:
             user = self.users.update(
                 user,
                 analytics_consent=consent,
                 consent_updated_at=datetime.now(timezone.utc),
             )
 
-            if not consent:
+            if changed and not consent:
                 # Consent went from on to off. Reactions and tag scores only
                 # exist while consent is on, so this is exactly when there is
                 self.algorithm.delete_algorithm_data(user_id)

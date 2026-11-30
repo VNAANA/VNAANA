@@ -8,12 +8,12 @@ import {
   ThumbsDown,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useSignedIn } from '../../hooks/useSignedIn'
+import { usePersonalised, useSignedIn } from '../../hooks/useSignedIn'
 import { useStrings } from '../../hooks/useStrings'
 import { usePost } from './PostContext'
 import styles from './ReactionBar.module.css'
 
-import { ACCOUNT_ACTIONS } from './accountActions'
+import { ACCOUNT_ACTIONS, PERSONALISATION_ACTIONS } from './accountActions'
 import type { ActionKind } from './accountActions'
 
 export type { ActionKind }
@@ -23,8 +23,10 @@ export function ActionButton({ kind }: { kind: ActionKind }) {
   const { actions } = usePost()
   const { t } = useStrings()
   const signedIn = useSignedIn()
+  const personalised = usePersonalised()
   const labels = t.post.reactions
   if (!signedIn && ACCOUNT_ACTIONS.includes(kind)) return null
+  if (!personalised && PERSONALISATION_ACTIONS.includes(kind)) return null
 
   const config: Record<
     ActionKind,

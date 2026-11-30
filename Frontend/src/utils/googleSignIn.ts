@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 
 /*
  * Redirects to Google; resolves to false only if the redirect could not start.
- * Consent is asked after sign-in, only if the profile doesn't have it yet (ConsentDialog).
+ * Consent and topics are asked after sign-in, in onboarding (OnboardingDialog), as for email sign-ups.
  */
 export async function startGoogleSignIn(): Promise<boolean> {
   try {

@@ -8,8 +8,7 @@ import {
   readLinkCallback,
   type LinkResult,
 } from '../utils/googleLink'
-import { bootstrapProfile, giveAnalyticsConsent } from '../utils/profileApi'
-import type { Profile } from '../utils/profileApi'
+import { bootstrapProfile } from '../utils/profileApi'
 import { clearTopicState, loadTopicState } from '../utils/topicPreferences'
 import { clearProfileLanguage, loadProfileLanguage } from '../utils/language'
 
@@ -18,32 +17,6 @@ const linkCallback = readLinkCallback(initialUrl)
 const oauthError =
   initialUrl.searchParams.has('error') ||
   new URLSearchParams(initialUrl.hash.slice(1)).has('error')
-/*
- * The registration form's required consent checkbox is kept in Supabase user
- * metadata; copy it to the profile on the first login. Used only while consent
- * was never set, so it can't undo a later choice. Without consent (e.g. a new
- * Google account) App shows the consent pop-up instead. A failure is not
- * fatal: the pop-up asks, or the next bootstrap tries again.
- */
-async function applySignUpConsent(
-  profile: Profile,
-  session: Session,
-): Promise<Profile> {
-  const agreedAtSignUp =
-    session.user.user_metadata?.personalization_consent === true
-  if (
-    profile.analyticsConsent ||
-    !agreedAtSignUp ||
-    profile.consentUpdatedAt !== null
-  )
-    return profile
-  try {
-    return await giveAnalyticsConsent(profile.id, session.access_token)
-  } catch {
-    return profile
-  }
-}
-
 /** Keep authentication alive on both the feed and the login page. */
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null)
@@ -127,10 +100,7 @@ export function useAuth() {
     async function bootstrap() {
       // No "in progress" text: this runs on every load with a saved session, so it would flash each time.
       try {
-        const profile = await applySignUpConsent(
-          await bootstrapProfile(token, controller.signal),
-          current,
-        )
+        const profile = await bootstrapProfile(token, controller.signal)
         if (active) {
           loadTopicState(profile)
           // The registration form keeps its language in Supabase user metadata.

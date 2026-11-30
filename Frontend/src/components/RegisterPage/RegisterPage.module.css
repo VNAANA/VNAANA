@@ -89,57 +89,6 @@
   border-color: var(--accent);
 }
 
-/* ---------- Consent ---------- */
-
-/* The real checkbox covers the drawn box (invisible), so clicks and focus land on it */
-.consent {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--body);
-  cursor: pointer;
-}
-
-.consent input {
-  position: absolute;
-  top: -10px;
-  left: -10px;
-  width: var(--tap);
-  height: var(--tap);
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.box {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: #fff;
-}
-
-.consent:has(input:checked) .box {
-  border-color: var(--ink);
-  background: var(--ink);
-}
-
-.consent:has(input:focus-visible) .box {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.consent:has(input[aria-invalid='true']) .box {
-  border-color: var(--error);
-}
-
 /* ---------- Phones ---------- */
 
 @media (max-width: 480px) {

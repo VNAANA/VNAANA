@@ -16,7 +16,9 @@ export const MAX_TOPICS_PER_LIST = 3
 /** The fields of UserRead the frontend uses. */
 export type Profile = {
   id: string
+  /** True when the user accepted personalisation, false when they denied or haven't answered. */
   analyticsConsent: boolean
+  /** Null until the user answered the consent question (accept or deny). */
   consentUpdatedAt: string | null
   onboardingCompleted: boolean
   preferences: TopicLists
@@ -103,12 +105,14 @@ export async function bootstrapProfile(
   )
 }
 
-export async function giveAnalyticsConsent(
+/** Accept (true) or deny (false) personalisation; either way consent counts as answered. */
+export async function saveConsent(
   userId: string,
+  consent: boolean,
   token?: string,
 ): Promise<Profile> {
   return parseProfile(
-    await put(`/users/${userId}/consent`, { analytics_consent: true }, token),
+    await put(`/users/${userId}/consent`, { analytics_consent: consent }, token),
   )
 }
 

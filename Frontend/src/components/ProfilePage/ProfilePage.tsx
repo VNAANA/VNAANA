@@ -19,6 +19,8 @@ import { useStrings } from '../../hooks/useStrings'
 import { getAccount } from '../../utils/account'
 import { setLanguage } from '../../utils/language'
 import type { Language } from '../../utils/language'
+import { useTopicPreferences } from '../../hooks/useTopicPreferences'
+import { setConsent } from '../../utils/topicPreferences'
 import { AccountAvatar } from '../AccountAvatar/AccountAvatar'
 import { Logo } from '../Navigation/Logo'
 import { MobileTabBar } from '../Navigation/MobileBars'
@@ -292,6 +294,69 @@ function AuthenticationMethods({
   )
 }
 
+/*
+ * On/off switch for the consent asked in onboarding. On: For You is
+ * personalised. Off: it stays anonymous, like signed out, and the backend
+ * deletes the likes and reading signals (the onboarding topics are kept).
+ * Saved straight away.
+ */
+function PersonalisationSwitch() {
+  const { t } = useStrings()
+  const { userId, analyticsConsent } = useTopicPreferences()
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  const toggle = async () => {
+    if (saving) return
+    setSaving(true)
+    setFailed(false)
+    try {
+      await setConsent(!analyticsConsent)
+    } catch {
+      setFailed(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section
+      className={styles.actions}
+      aria-labelledby="personalisation-heading"
+    >
+      <h2 id="personalisation-heading" className={styles.sectionTitle}>
+        {t.profile.personalisation}
+      </h2>
+      {userId ? (
+        <>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={analyticsConsent}
+            aria-describedby="personalisation-hint"
+            className={styles.switchRow}
+            onClick={() => void toggle()}
+            disabled={saving}
+          >
+            <span>{t.profile.personalisationLabel}</span>
+            <span className={styles.switch} aria-hidden="true" />
+          </button>
+          <p id="personalisation-hint" className={styles.hint}>
+            {analyticsConsent
+              ? t.profile.personalisationOn
+              : t.profile.personalisationOff}
+          </p>
+          <p className={styles.errorText} role="alert">
+            {failed && t.profile.personalisationSaveFailed}
+          </p>
+        </>
+      ) : (
+        <p className={styles.hint}>{t.common.checkingSession}</p>
+      )}
+    </section>
+  )
+}
+
 type Props = {
   auth: ReturnType<typeof useAuth>
 }
@@ -384,6 +449,8 @@ export function ProfilePage({ auth }: Props) {
                   {languageFailed && t.profile.languageSaveFailed}
                 </p>
               </section>
+
+              <PersonalisationSwitch />
 
               {session && (
                 <AuthenticationMethods

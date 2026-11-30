@@ -89,8 +89,6 @@ const en = {
     confirmPassword: 'Repeat password',
     language: 'Language',
     languageHint: 'Used for every label in the app and for Nova’s answers.',
-    consent:
-      'I agree that Virtual News Anchor may use my data and topic preferences to personalise the news it shows me.',
     submit: 'Create account',
     haveAccount: 'Already have an account?',
     errors: {
@@ -102,16 +100,21 @@ const en = {
       passwordShort: 'Use at least 8 characters.',
       confirmPasswordMissing: 'Repeat your password.',
       passwordMismatch: 'The passwords do not match.',
-      consentMissing:
-        'Tick the box to agree, so Nova can personalise your news.',
     },
   },
-  /** The required consent pop-up after login, for accounts without consent (e.g. made with Google) */
+  /** The onboarding pop-up's two slides: consentPrompt, then topicPrefs */
+  onboarding: {
+    /** e.g. "Step 1 of 2" */
+    step: (step: number, total: number) => `Step ${step} of ${total}`,
+    back: 'Back',
+  },
+  /** Onboarding slide 1: Accept or Deny personalisation */
   consentPrompt: {
-    title: 'How we personalise your news',
-    text: 'Virtual News Anchor uses your data and topic preferences to personalise the news it shows you.',
-    understand: 'I understand',
-    saveFailed: 'Could not save your consent. Please try again.',
+    title: 'Personalise your news?',
+    text: 'Virtual News Anchor can use your reading activity and topic preferences to pick the news in your For You feed. If you deny, you get the same news as everyone else and nothing you do is used to personalise it. You can change this any time in your profile.',
+    accept: 'Accept',
+    deny: 'Deny',
+    saveFailed: 'Could not save your choice. Please try again.',
   },
   /**
    * Names for the database tags (GET /tags), keyed by the tag name in lower
@@ -158,6 +161,14 @@ const en = {
     languageHint: 'Used for every label in the app and for Nova’s answers.',
     languageSaveFailed: 'Could not save your language. Please try again.',
     accountActions: 'Account actions',
+    personalisation: 'Personalisation',
+    personalisationLabel: 'Personalise my For You feed',
+    personalisationOn:
+      'Your reading activity and topics are used to pick your news.',
+    personalisationOff:
+      'You see the same news as everyone else. Turning this off deletes your likes and reading activity; your topics are kept.',
+    personalisationSaveFailed:
+      'Could not save your choice. Please try again.',
     authMethods: 'Authentication Methods',
     googleStatus: {
       checking: 'Checking Google connection…',
@@ -450,8 +461,6 @@ const nl: Strings = {
     language: 'Taal',
     languageHint:
       'Geldt voor alle teksten in de app en voor de antwoorden van Nova.',
-    consent:
-      'Ik ga ermee akkoord dat Virtual News Anchor mijn gegevens en voorkeuren voor onderwerpen gebruikt om het nieuws voor mij te personaliseren.',
     submit: 'Account aanmaken',
     haveAccount: 'Heb je al een account?',
     errors: {
@@ -463,16 +472,18 @@ const nl: Strings = {
       passwordShort: 'Gebruik minstens 8 tekens.',
       confirmPasswordMissing: 'Herhaal je wachtwoord.',
       passwordMismatch: 'De wachtwoorden komen niet overeen.',
-      consentMissing:
-        'Vink het vakje aan om akkoord te gaan, zodat Nova je nieuws kan personaliseren.',
     },
   },
+  onboarding: {
+    step: (step, total) => `Stap ${step} van ${total}`,
+    back: 'Terug',
+  },
   consentPrompt: {
-    title: 'Zo personaliseren we je nieuws',
-    text: 'Virtual News Anchor gebruikt je gegevens en voorkeuren voor onderwerpen om het nieuws dat je ziet te personaliseren.',
-    understand: 'Ik begrijp het',
-    saveFailed:
-      'Je toestemming kon niet worden opgeslagen. Probeer het opnieuw.',
+    title: 'Je nieuws personaliseren?',
+    text: 'Virtual News Anchor kan je leesgedrag en voorkeuren voor onderwerpen gebruiken om het nieuws in je Voor jou-feed te kiezen. Als je weigert, krijg je hetzelfde nieuws als iedereen en wordt niets wat je doet gebruikt om het te personaliseren. Je kunt dit altijd wijzigen in je profiel.',
+    accept: 'Accepteren',
+    deny: 'Weigeren',
+    saveFailed: 'Je keuze kon niet worden opgeslagen. Probeer het opnieuw.',
   },
   tags: {
     politics: 'Politiek',
@@ -517,6 +528,14 @@ const nl: Strings = {
     languageSaveFailed:
       'Je taal kon niet worden opgeslagen. Probeer het opnieuw.',
     accountActions: 'Accountacties',
+    personalisation: 'Personalisatie',
+    personalisationLabel: 'Mijn Voor jou-feed personaliseren',
+    personalisationOn:
+      'Je leesgedrag en onderwerpen worden gebruikt om je nieuws te kiezen.',
+    personalisationOff:
+      'Je ziet hetzelfde nieuws als iedereen. Als je dit uitzet, worden je likes en leesgedrag verwijderd; je onderwerpen blijven bewaard.',
+    personalisationSaveFailed:
+      'Je keuze kon niet worden opgeslagen. Probeer het opnieuw.',
     authMethods: 'Inlogmethoden',
     googleStatus: {
       checking: 'Google-koppeling controleren…',

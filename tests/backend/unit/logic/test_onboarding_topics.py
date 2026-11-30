@@ -1,6 +1,7 @@
-"""Topics are picked once, in onboarding: at most 3 liked and 3 disliked,
-and fixed once onboarding is completed. No database."""
+"""Onboarding is the consent question (accept or deny) and then the topics:
+at most 3 liked and 3 disliked, fixed once onboarding is completed. No database."""
 
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
@@ -13,15 +14,18 @@ from Backend.Logic.user_service import UserService
 from Backend.Presentation.schemas.users import TopicPreferences, UserTagsUpdate
 
 
-def make_service(onboarding_completed: bool):
-    user = SimpleNamespace(id=uuid4(), onboarding_completed=onboarding_completed)
+def make_service(onboarding_completed: bool, consent_answered: bool = True):
+    user = SimpleNamespace(
+        id=uuid4(), onboarding_completed=onboarding_completed, analytics_consent=False,
+        consent_updated_at=datetime.now(timezone.utc) if consent_answered else None,
+    )
     users, tags = Mock(), Mock()
     users.get.return_value = user
-    users.update.return_value = user
+    users.update.side_effect = lambda u, **changes: (u.__dict__.update(changes), u)[1]
     users.replace_tags.return_value = []
     tags.get_many.side_effect = lambda ids: [SimpleNamespace(id=i) for i in ids]
     service = UserService(users=users, tags=tags, events=None,
-                          stories=None, articles=None, algorithm=None)
+                          stories=None, articles=None, algorithm=Mock())
     return service, users, user
 
 
@@ -81,3 +85,20 @@ def test_other_profile_changes_still_work_after_onboarding():
     service.update_user(user.id, {"language": "nl"})
     service.update_user(user.id, {"onboarding_completed": True})
     assert users.update.call_count == 2
+
+
+def test_onboarding_needs_a_consent_answer_first():
+    service, users, user = make_service(onboarding_completed=False, consent_answered=False)
+    with pytest.raises(ConflictError):
+        service.update_user(user.id, {"onboarding_completed": True})
+    users.update.assert_not_called()
+
+
+@pytest.mark.parametrize("consent", [True, False])
+def test_accepting_or_denying_both_count_as_an_answer(consent):
+    service, users, user = make_service(onboarding_completed=False, consent_answered=False)
+    service.set_consent(user.id, consent)
+    assert user.analytics_consent is consent
+    assert user.consent_updated_at is not None
+    service.update_user(user.id, {"onboarding_completed": True})
+    assert user.onboarding_completed is True

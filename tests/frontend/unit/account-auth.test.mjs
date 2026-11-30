@@ -51,9 +51,11 @@ after(async () => {
 test('email registration awaiting verification never links an identity or sets an existing password', async () => {
   sdk.signUp.mock.mockImplementation(async () => ({ data: { session: null }, error: null }))
   const result = await account.registerWithPassword({ email: ' reader@example.com ', password: 'test-password',
-    firstName: 'A', lastName: 'Reader', language: 'en', consent: true })
+    firstName: 'A', lastName: 'Reader', language: 'en' })
   assert.equal(result.data.session, null)
   assert.equal(sdk.signUp.mock.calls[0].arguments[0].email, 'reader@example.com')
+  // Consent is asked in onboarding, never at registration.
+  assert.equal('personalization_consent' in sdk.signUp.mock.calls[0].arguments[0].options.data, false)
   assert.equal(sdk.linkIdentity.mock.callCount(), 0)
   assert.equal(sdk.updateUser.mock.callCount(), 0)
 })

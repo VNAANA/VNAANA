@@ -3,7 +3,7 @@ import type { FocusEvent } from 'react'
 import { BadgeCheck, Ellipsis, EyeOff, Languages, MapPin } from 'lucide-react'
 import { tagIcon, tagLabel } from '../../data/tags'
 import { TOPIC_ICONS } from '../../data/topics'
-import { useSignedIn } from '../../hooks/useSignedIn'
+import { usePersonalised, useSignedIn } from '../../hooks/useSignedIn'
 import { useStrings } from '../../hooks/useStrings'
 import { timeAgo } from '../../utils/articles'
 import { ScopeIcon } from '../ScopeIcon/ScopeIcon'
@@ -111,6 +111,8 @@ function LocationPill() {
 function MoreMenu() {
   const { article, actions, translation } = usePost()
   const { t } = useStrings()
+  // "Not interested" is a For You signal, so only with personalisation consent.
+  const personalised = usePersonalised()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -142,6 +144,9 @@ function MoreMenu() {
   const onBlur = (event: FocusEvent) => {
     if (!rootRef.current?.contains(event.relatedTarget as Node)) setOpen(false)
   }
+
+  // Nothing to offer: no ⋯ button at all.
+  if (!translation.canTranslate && !personalised) return null
 
   return (
     <div ref={rootRef} className={styles.menuRoot} onBlur={onBlur}>
@@ -192,26 +197,28 @@ function MoreMenu() {
               </span>
             </button>
           )}
-          <button
-            ref={translation.canTranslate ? undefined : firstItemRef}
-            type="button"
-            role="menuitem"
-            className={styles.menuItem}
-            onClick={() => {
-              setOpen(false)
-              actions.hide()
-            }}
-          >
-            <EyeOff size={18} aria-hidden="true" />
-            <span>
-              <span className={styles.menuItemTitle}>
-                {t.post.notInterested}
+          {personalised && (
+            <button
+              ref={translation.canTranslate ? undefined : firstItemRef}
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false)
+                actions.hide()
+              }}
+            >
+              <EyeOff size={18} aria-hidden="true" />
+              <span>
+                <span className={styles.menuItemTitle}>
+                  {t.post.notInterested}
+                </span>
+                <span className={styles.menuItemHint}>
+                  {t.post.notInterestedHint}
+                </span>
               </span>
-              <span className={styles.menuItemHint}>
-                {t.post.notInterestedHint}
-              </span>
-            </span>
-          </button>
+            </button>
+          )}
         </div>
       )}
     </div>
