@@ -71,8 +71,12 @@ class StoryService:
         limit: int = 20,
         offset: int = 0,
         language: str | None = None,
+        hide_seen_by: uuid.UUID | None = None,
+        seen_before: datetime | None = None,
     ) -> list[StoryCard]:
-        """language: show saved translations into it (the user's profile language)."""
+        """language: show saved translations into it (the user's profile language).
+        hide_seen_by / seen_before: leave out stories the user already viewed
+        (see StoryRepository.list)."""
         cards = self.stories.to_cards(
             self.stories.list(
                 status=status,
@@ -80,6 +84,8 @@ class StoryService:
                 search_terms=self._search_terms(q),
                 limit=limit,
                 offset=offset,
+                hide_seen_by=hide_seen_by,
+                seen_before=seen_before,
             )
         )
         return self.with_translations(cards, language)

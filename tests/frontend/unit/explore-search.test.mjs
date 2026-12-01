@@ -38,13 +38,15 @@ afterEach(() => { globalThis.fetch = realFetch })
 after(async () => { await server?.close() })
 
 /* Calls fetchExploreStories with a fake fetch and returns the URL it requested. */
+const STARTED = new Date('2026-11-30T10:00:00Z')
+
 async function requested(filter, offset = 0, stories = []) {
   let url
   globalThis.fetch = async (input) => {
     url = new URL(String(input))
     return new Response(JSON.stringify(stories), { status: 200 })
   }
-  await explore.fetchExploreStories(filter, offset)
+  await explore.fetchExploreStories(filter, offset, STARTED)
   return url
 }
 
@@ -170,5 +172,21 @@ test('the page size stays inside the backend limit of 1–100', () => {
 
 test('a failed request is an error, not an empty result', async () => {
   globalThis.fetch = async () => new Response('{"detail":"Search must be at least 2 characters"}', { status: 400 })
-  await assert.rejects(explore.fetchExploreStories({ tagIds: [], query: 'ok' }, 0))
+  await assert.rejects(explore.fetchExploreStories({ tagIds: [], query: 'ok' }, 0, STARTED))
+})
+
+// ---------- Stories the user already viewed ----------
+
+test('browsing leaves out viewed stories, counting views from before the list started', async () => {
+  for (const filter of [{ tagIds: [], query: '' }, { tagIds: [sports], query: '' }]) {
+    const url = await requested(filter, explore.EXPLORE_SIZE)
+    assert.equal(url.searchParams.get('hide_seen'), 'true')
+    assert.equal(url.searchParams.get('seen_before'), '2026-11-30T10:00:00.000Z')
+  }
+})
+
+test('a search shows viewed stories too, so they can be found again', async () => {
+  const url = await requested({ tagIds: [sports], query: 'final' })
+  assert.equal(url.searchParams.has('hide_seen'), false)
+  assert.equal(url.searchParams.has('seen_before'), false)
 })

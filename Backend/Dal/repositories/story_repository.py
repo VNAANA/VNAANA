@@ -16,6 +16,9 @@ from Backend.Dal.models import (
     Article as ArticleModel,
 )
 from Backend.Dal.models import (
+    EngagementEvent as EngagementEventModel,
+)
+from Backend.Dal.models import (
     Story as StoryModel,
 )
 from Backend.Dal.models import (
@@ -42,6 +45,10 @@ from Backend.Logic.ports.story_repository import (
 from Backend.Logic.ports.story_repository import (
     StoryRepository as StoryRepositoryPort,
 )
+
+
+# The event the frontend sends once a post was on screen.
+STORY_SEEN = "story_seen"
 
 
 class StoryRepository(StoryRepositoryPort):
@@ -132,6 +139,8 @@ class StoryRepository(StoryRepositoryPort):
         search_terms: list[str] | None = None,
         limit: int = 20,
         offset: int = 0,
+        hide_seen_by: uuid.UUID | None = None,
+        seen_before: datetime | None = None,
     ) -> list[Story]:
         count = (
             select(func.count())
@@ -158,6 +167,22 @@ class StoryRepository(StoryRepositoryPort):
         for term in search_terms or []:
             pattern = f"%{self._escape_like(term)}%"
             stmt = stmt.where(StoryModel.title.ilike(pattern, escape="\\"))
+
+        if hide_seen_by is not None:
+            # Seen since its last update; uses the (story_id, occurred_at) index.
+            seen = (
+                select(EngagementEventModel.id)
+                .where(
+                    EngagementEventModel.story_id == StoryModel.id,
+                    EngagementEventModel.user_id == hide_seen_by,
+                    EngagementEventModel.event_type == STORY_SEEN,
+                    EngagementEventModel.occurred_at >= StoryModel.last_updated_at,
+                )
+                .correlate(StoryModel)
+            )
+            if seen_before is not None:
+                seen = seen.where(EngagementEventModel.occurred_at < seen_before)
+            stmt = stmt.where(~exists(seen))
 
         stmt = (
             stmt.order_by(StoryModel.last_updated_at.desc(), StoryModel.id)

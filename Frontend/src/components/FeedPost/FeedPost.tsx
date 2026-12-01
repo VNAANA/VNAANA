@@ -4,6 +4,8 @@ import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { useCarousel } from '../../hooks/useCarousel'
 import { useNovaChat } from '../../hooks/useNovaChat'
 import { useReaction } from '../../hooks/useReaction'
+import { usePersonalised } from '../../hooks/useSignedIn'
+import { useStorySeen } from '../../hooks/useStorySeen'
 import { logReadComplete } from '../../utils/engagement'
 import { useStrings } from '../../hooks/useStrings'
 import type { Article } from '../../types'
@@ -125,6 +127,12 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
     if (carousel.index > 0)
       logReadComplete(article.id, carousel.index + 1, parts.length)
   }, [carousel.index, parts.length, article.id])
+
+  // Viewed: the post was on screen, even if only scrolled past. Takes it out
+  // of For You from the next hour on, so a reload doesn't show it again.
+  // Only stored for a signed-in user who accepted personalisation.
+  const personalised = usePersonalised()
+  useStorySeen(postRef, article.id, personalised && !hidden)
 
   // Keep keyboard focus in a sensible place when hiding / undoing.
   useEffect(() => {

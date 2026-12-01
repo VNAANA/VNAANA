@@ -28,9 +28,15 @@ class StoryRepository(Protocol):
         search_terms: list[str] | None = None,
         limit: int = 20,
         offset: int = 0,
+        hide_seen_by: uuid.UUID | None = None,
+        seen_before: datetime | None = None,
     ) -> list[Story]:
         """tag_ids: stories with at least one of these tags.
-        search_terms: every word must appear in the title or the summary."""
+        search_terms: every word must appear in the title or the summary.
+        hide_seen_by: leave out stories this user has a story_seen event for
+        since the story's last update (an updated story comes back). With
+        seen_before, only views before then count, so paging through a list
+        isn't shifted by views made while scrolling it."""
         ...
 
     def to_cards(self, stories: list[Story]) -> list[StoryCard]:

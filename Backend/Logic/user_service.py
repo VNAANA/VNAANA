@@ -80,6 +80,14 @@ class UserService:
         user = self.users.get_by_identity("supabase", str(subject))
         return user.language if user is not None else None
 
+    def get_tracked_user_id(self, subject: uuid.UUID | None) -> uuid.UUID | None:
+        """The signed-in user's id when their engagement is stored (analytics
+        consent), else None: anonymous, no profile yet, or consent denied."""
+        if subject is None:
+            return None
+        user = self.users.get_by_identity("supabase", str(subject))
+        return user.id if user is not None and user.analytics_consent else None
+
     def get_or_create_authenticated_user(
         self,
         subject: uuid.UUID,

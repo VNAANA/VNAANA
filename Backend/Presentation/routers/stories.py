@@ -1,6 +1,7 @@
 """/stories endpoints. Plain `def` on purpose, see routers/users.py."""
 
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Query, status
 
@@ -57,6 +58,21 @@ def list_stories(
     ),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
+    hide_seen: bool = Query(
+        False,
+        description=(
+            "Signed in with analytics consent: leave out stories the user already "
+            "viewed (a story_seen event since the story's last update). Ignored "
+            "otherwise."
+        ),
+    ),
+    seen_before: datetime | None = Query(
+        None,
+        description=(
+            "With hide_seen: only views before this time count. Send the time the "
+            "list was started, so views while scrolling don't shift later pages."
+        ),
+    ),
 ):
     """Signed in: stories the user translated earlier are shown translated
     (see POST /stories/{id}/translation). Signed out: the original stories."""
@@ -67,6 +83,8 @@ def list_stories(
         limit=limit,
         offset=offset,
         language=users.get_preferred_language(subject),
+        hide_seen_by=users.get_tracked_user_id(subject) if hide_seen else None,
+        seen_before=seen_before,
     )
 
 

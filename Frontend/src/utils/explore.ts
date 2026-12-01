@@ -110,10 +110,20 @@ export function exploreTagHash(tagId: string) {
   return exploreHash({ tagIds: [tagId] })
 }
 
-/* One page of published stories, most recently updated first. */
+/*
+ * One page of published stories, most recently updated first.
+ *
+ * Stories the signed-in user already viewed as a post (a story_seen event) are
+ * left out, unless they were updated since. The backend only does that with
+ * analytics consent; signed out it ignores hide_seen. `seenBefore` is when the
+ * list started: views while scrolling it don't shift the later pages, they
+ * only take effect when the list is loaded again. A search shows everything,
+ * so the user can still find a story they read before.
+ */
 export async function fetchExploreStories(
   filter: ExploreFilter,
   offset: number,
+  seenBefore: Date,
   signal?: AbortSignal,
 ) {
   const params = new URLSearchParams({
@@ -122,6 +132,10 @@ export async function fetchExploreStories(
   })
   filter.tagIds.forEach((id) => params.append('tag_id', id))
   if (filter.query) params.set('q', filter.query)
+  else {
+    params.set('hide_seen', 'true')
+    params.set('seen_before', seenBefore.toISOString())
+  }
   // Signed in, stories the user translated earlier come back translated.
   return fetchStoryList(`/stories?${params}`, signal)
 }

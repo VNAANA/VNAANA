@@ -212,3 +212,45 @@ test('a read the backend refused is tried again on the next swipe', async () => 
   const reads = writes().filter((request) => request.body.event_type === 'read_complete' && request.body.story_id === story)
   assert.equal(reads.length, 2)
 })
+
+// ---------- Seen ----------
+
+const seenEvents = (story) => writes().filter((request) =>
+  request.body.event_type === 'story_seen' && request.body.story_id === story)
+
+test('a post on screen is sent once as story_seen, with no metadata', async () => {
+  signIn()
+  const story = '55555555-5555-4555-8555-555555555555'
+  engagement.logStorySeen(story)
+  engagement.logStorySeen(story)
+  await settle()
+  engagement.logStorySeen(story)
+  await settle()
+  const seen = seenEvents(story)
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0].path, `/users/${USER}/events`)
+  assert.equal(seen[0].body.metadata, undefined)
+})
+
+test('signed out or without consent, seen posts are not sent', async () => {
+  const story = '66666666-6666-4666-8666-666666666666'
+  engagement.logStorySeen(story)
+  signIn({ consent: false })
+  engagement.logStorySeen(story)
+  await settle()
+  assert.deepEqual(writes(), [])
+})
+
+test('a seen post the backend refused is sent again the next time it is on screen', async () => {
+  signIn()
+  const story = '77777777-7777-4777-8777-777777777777'
+  respond = (method) => method === 'POST' ? new Response('nope', { status: 500 }) : new Response('[]')
+  engagement.logStorySeen(story)
+  await settle()
+  respond = () => new Response('{}', { status: 201 })
+  engagement.logStorySeen(story)
+  await settle()
+  engagement.logStorySeen(story)
+  await settle()
+  assert.equal(seenEvents(story).length, 2)
+})

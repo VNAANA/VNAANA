@@ -11,6 +11,10 @@
  *              out from those events.
  * - share (+5) when a share or link copy succeeds, and
  *   read_complete (+1) once the reader moves past a post's first part.
+ * - story_seen (weight 0) once a post is on screen, even if only scrolled
+ *   past. It says nothing about interest; it takes the story out of For You
+ *   from the next hour on (Backend/Logic/Algorithm/checked_off.py), so a
+ *   reload doesn't serve the same posts again.
  *
  * Only for a signed-in user with analytics consent (the backend refuses
  * anything else). Signed out, nothing is stored and the buttons aren't offered.
@@ -21,7 +25,7 @@ import { supabase } from './supabase'
 import { readTopicState, subscribeTopicState } from './topicPreferences'
 
 export type Reaction = 'like' | 'dislike'
-export type EventType = 'share' | 'read_complete'
+export type EventType = 'share' | 'read_complete' | 'story_seen'
 type ReactionEvent = Reaction | 'reaction_removed'
 
 // ---------- Who may be tracked ----------
@@ -199,5 +203,23 @@ export function logReadComplete(storyId: string, part: number, parts: number) {
   readStories.add(storyId)
   void logEvent(storyId, 'read_complete', { part, parts }).then((sent) => {
     if (!sent) readStories.delete(storyId)
+  })
+}
+
+// Per user, so switching accounts on the same page still sends them.
+const seenStories = new Set<string>()
+
+/*
+ * The post was on screen. Sent once per story per page load; when sending
+ * fails, the next time the post comes into view tries again.
+ */
+export function logStorySeen(storyId: string) {
+  const userId = trackedUser()
+  if (!userId) return
+  const key = `${userId}:${storyId}`
+  if (seenStories.has(key)) return
+  seenStories.add(key)
+  void logEvent(storyId, 'story_seen').then((sent) => {
+    if (!sent) seenStories.delete(key)
   })
 }
