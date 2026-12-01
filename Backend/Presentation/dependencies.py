@@ -6,7 +6,7 @@ application services with their repository dependencies.
 Routers only depend on services.
 """
 
-from functools import partial
+from functools import lru_cache, partial
 from typing import Annotated
 
 from fastapi import Depends
@@ -38,9 +38,12 @@ from Backend.database import get_db
 from Backend.Logic.ai_service import AIService
 from Backend.Logic.algorithm_service import AlgorithmService
 from Backend.Logic.article_service import ArticleService
+from Backend.Logic.fallback_translator import FallbackTranslator
 from Backend.Logic.fontys_client import FontysClient
 from Backend.Logic.google_translate_client import GoogleTranslateClient
+from Backend.Logic.groq_translator import GroqTranslator
 from Backend.Logic.ollama_client import OllamaClient
+from Backend.Logic.ports.translator import Translator
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
@@ -105,17 +108,54 @@ ArticleServiceDep = Annotated[
 # ---------------------------------------------------------------------------
 
 
-def get_translator() -> GoogleTranslateClient:
+@lru_cache
+def _build_translator() -> Translator:
+    """One shared translator for the whole app, so it remembers between
+    requests that Google is out of quota.
+
+    Google is the main translator and Groq the backup. Whichever has no key
+    is left out; with neither, Google's "not configured" error is kept.
+    """
     settings = get_settings()
-    return GoogleTranslateClient(
-        api_key=settings.google_translate_api_key,
-        timeout_seconds=settings.google_translate_timeout_seconds,
+    translators: list[tuple[str, Translator]] = []
+
+    if (settings.google_translate_api_key or "").strip():
+        translators.append(
+            (
+                "google",
+                GoogleTranslateClient(
+                    api_key=settings.google_translate_api_key,
+                    timeout_seconds=settings.google_translate_timeout_seconds,
+                ),
+            )
+        )
+
+    groq_key = (
+        settings.groq_api_key.get_secret_value().strip()
+        if settings.groq_api_key
+        else ""
     )
+    if groq_key:
+        translators.append(("groq", GroqTranslator(api_key=groq_key)))
+
+    if not translators:
+        return GoogleTranslateClient(api_key=None)
+    if len(translators) == 1:
+        return translators[0][1]
+
+    return FallbackTranslator(
+        translators,
+        cooldown_seconds=settings.translate_backup_cooldown_seconds,
+    )
+
+
+def get_translator() -> Translator:
+    return _build_translator()
 
 
 def get_story_service(
     db: DbSession,
-    translator: Annotated[GoogleTranslateClient, Depends(get_translator)],
+    translator: Annotated[Translator, Depends(get_translator)],
 ) -> StoryService:
     return StoryService(
         stories=DalStoryRepository(db),

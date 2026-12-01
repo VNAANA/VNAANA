@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     # Read from GOOGLE_TRANSLATE_API_KEY. Server-side only, never send it to the frontend.
     google_translate_api_key: str | None = None
     google_translate_timeout_seconds: float = 15
+    # When GROQ_API_KEY is set, Groq takes over translating while Google is
+    # out of quota. This is how long Google is skipped after that happened.
+    translate_backup_cooldown_seconds: float = 300
 
     # Read from RATE_LIMIT. Requests per client IP for the whole API, in
     # slowapi/limits notation ("60/minute", "1000/hour").

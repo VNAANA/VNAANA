@@ -5,7 +5,10 @@ import json
 import httpx
 import pytest
 
-from Backend.Logic.exceptions import TranslationUnavailableError
+from Backend.Logic.exceptions import (
+    TranslationQuotaExceededError,
+    TranslationUnavailableError,
+)
 from Backend.Logic.google_translate_client import TRANSLATE_URL, GoogleTranslateClient
 
 
@@ -69,7 +72,8 @@ def test_missing_key_fails_before_calling_google(key):
 def test_quota_errors(status):
     client = client_returning(status=status, body={"error": {}})
 
-    with pytest.raises(TranslationUnavailableError, match="quota"):
+    # The quota error is its own type so a backup key can take over.
+    with pytest.raises(TranslationQuotaExceededError, match="quota"):
         client.translate(["Titel"], source="nl", target="en")
 
 

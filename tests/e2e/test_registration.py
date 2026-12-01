@@ -19,10 +19,13 @@ def test_new_account_lands_in_the_app(page: Page):
     page.get_by_label("Email").fill(email)
     page.get_by_label("Password", exact=True).fill(PASSWORD)
     page.get_by_label("Repeat password").fill(PASSWORD)
-    page.get_by_text("I agree that Virtual News Anchor").click()
     page.get_by_role("button", name="Create account", exact=True).click()
 
-    # Consent was given in the form, so a new account goes straight to the topic pop-up.
+    # Consent isn't part of the form any more: onboarding asks it first.
+    consent = page.get_by_role("dialog", name="Personalise your news?")
+    expect(consent).to_be_visible()
+    consent.get_by_role("button", name="Accept", exact=True).click()
+
     topics = page.get_by_role("dialog", name="What news do you want?")
     expect(topics).to_be_visible()
     topics.get_by_role("button", name="Skip for now").click()

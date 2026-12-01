@@ -9,7 +9,10 @@ import html
 
 import httpx
 
-from Backend.Logic.exceptions import TranslationUnavailableError
+from Backend.Logic.exceptions import (
+    TranslationQuotaExceededError,
+    TranslationUnavailableError,
+)
 
 TRANSLATE_URL = "https://translation.googleapis.com/language/translate/v2"
 
@@ -66,7 +69,7 @@ class GoogleTranslateClient:
 
         # 403 is also what Google returns when the daily character quota is used up.
         if response.status_code in (403, 429):
-            raise TranslationUnavailableError(
+            raise TranslationQuotaExceededError(
                 "Translation quota exceeded, try again later"
             )
 
