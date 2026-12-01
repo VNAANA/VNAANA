@@ -46,7 +46,6 @@ from Backend.Logic.ports.story_repository import (
     StoryRepository as StoryRepositoryPort,
 )
 
-
 # The event the frontend sends once a post was on screen.
 STORY_SEEN = "story_seen"
 
