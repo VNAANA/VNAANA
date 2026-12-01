@@ -1,0 +1,150 @@
+name: k6 Azure Load Test
+
+on:
+    workflow_dispatch:
+        inputs:
+            virtual_users:
+                description: 'Number of concurrent virtual users'
+                required: true
+                default: '5'
+                type: string
+            duration:
+                description: 'Test duration (e.g. 1m, 5m)'
+                required: true
+                default: '1m'
+                type: string
+
+permissions:
+    contents: read
+
+concurrency:
+    group: k6-azure-load-test
+    cancel-in-progress: false
+
+jobs:
+    load-test:
+        name: Azure API Load Test
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v4
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  version: 9.10.0
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: pnpm
+                  cache-dependency-path: Frontend/pnpm-lock.yaml
+
+            - name: Install frontend dependencies
+              working-directory: Frontend
+              run: pnpm install --frozen-lockfile
+
+            - name: Build frontend against Azure
+              working-directory: Frontend
+              env:
+                  VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+                  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+                  VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+              run: |
+                  set -euo pipefail
+
+                  if [[ -z "$VITE_API_BASE_URL" ||
+                        -z "$VITE_SUPABASE_URL" ||
+                        -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]]; then
+                    echo "One or more Vite GitHub Actions variables are missing."
+                    exit 1
+                  fi
+
+                  pnpm build
+
+            - name: Start local frontend
+              working-directory: Frontend
+              run: |
+                  set -euo pipefail
+
+                  nohup pnpm preview \
+                    --host localhost \
+                    --port 5173 \
+                    --strictPort \
+                    > "$RUNNER_TEMP/vite-preview.log" 2>&1 &
+
+                  for i in $(seq 1 30); do
+                    if curl --silent --fail http://localhost:5173/ \
+                      -o /dev/null; then
+                      echo "Frontend is ready."
+                      exit 0
+                    fi
+                    sleep 1
+                  done
+
+                  echo "Frontend failed to start."
+                  cat "$RUNNER_TEMP/vite-preview.log"
+                  exit 1
+
+            - name: Set up Python
+              uses: actions/setup-python@v5
+              with:
+                  python-version: '3.12'
+
+            - name: Install Playwright
+              run: |
+                  python -m pip install --upgrade pip
+                  python -m pip install playwright
+                  python -m playwright install --with-deps chromium
+
+            - name: Install k6
+              uses: grafana/setup-k6-action@v1
+
+            - name: Authenticate and run load test
+              env:
+                  K6_TEST_EMAIL: ${{ secrets.K6_TEST_EMAIL }}
+                  K6_TEST_PASSWORD: ${{ secrets.K6_TEST_PASSWORD }}
+                  K6_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+                  K6_FRONTEND_URL: http://localhost:5173
+                  VIRTUAL_USERS: ${{ inputs.virtual_users }}
+                  TEST_DURATION: ${{ inputs.duration }}
+              run: |
+                  set -euo pipefail
+
+                  if ! [[ "$VIRTUAL_USERS" =~ ^[1-9][0-9]{0,2}$ ]] ||
+                     (( VIRTUAL_USERS > 100 )); then
+                    echo "Virtual users must be between 1 and 100."
+                    exit 1
+                  fi
+
+                  if ! [[ "$TEST_DURATION" =~ ^[1-9][0-9]*[sm]$ ]]; then
+                    echo "Duration must use seconds or minutes, e.g. 30s or 5m."
+                    exit 1
+                  fi
+
+                  TOKEN="$(python tests/load/authenticate.py)"
+
+                  if [[ -z "$TOKEN" ]]; then
+                    echo "Authentication failed: no token received."
+                    exit 1
+                  fi
+
+                  echo "::add-mask::$TOKEN"
+
+                  K6_AUTH_TOKEN="$TOKEN" k6 run \
+                    --vus "$VIRTUAL_USERS" \
+                    --duration "$TEST_DURATION" \
+                    --summary-export "$RUNNER_TEMP/k6-summary.json" \
+                    tests/load/load-test.js
+
+            - name: Upload k6 summary
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: k6-azure-load-test-results
+                  path: ${{ runner.temp }}/k6-summary.json
+                  if-no-files-found: ignore
+                  retention-days: 14
