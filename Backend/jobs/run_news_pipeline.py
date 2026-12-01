@@ -1,29 +1,27 @@
-
 """Entry point for the scheduled news-gathering pipeline."""
 
 import asyncio
 import logging
 
 from Backend.config import get_settings
-from Backend.database import SessionLocal
 from Backend.Dal.repositories.article_repository import ArticleRepository
 from Backend.Dal.repositories.provider_repository import ProviderRepository
 from Backend.Dal.repositories.provider_source_repository import (
     ProviderSourceRepository,
 )
-from Backend.Dal.repositories.story_repository import StoryRepository
 from Backend.Dal.repositories.story_grouping import group_articles
+from Backend.Dal.repositories.story_repository import StoryRepository
+from Backend.database import SessionLocal
 from Backend.jobs.classify_grouped_stories import classify_grouped_stories
-from Backend.Logic.article_service import ArticleService
 from Backend.Logic.article_normalization_service import (
     ArticleNormalizationService,
 )
 from Backend.Logic.article_scraping_service import ArticleScrapingService
+from Backend.Logic.article_service import ArticleService
 from Backend.Logic.cleanup_service import CleanupService
-from Backend.Logic.provider_source_service import ProviderSourceService
 from Backend.Logic.news_gathering_service import NewsGatheringService
+from Backend.Logic.provider_source_service import ProviderSourceService
 from Backend.Logic.sources.rss_source import RSSSource
-
 
 logging.basicConfig(
     level=logging.INFO,
@@ -45,9 +43,7 @@ def main() -> None:
         provider_source_repository = ProviderSourceRepository(db)
 
         # Create services.
-        provider_source_service = ProviderSourceService(
-            provider_source_repository
-        )
+        provider_source_service = ProviderSourceService(provider_source_repository)
 
         article_service = ArticleService(
             article_repository,
@@ -80,9 +76,7 @@ def main() -> None:
 
         scraping_service = ArticleScrapingService(article_repository)
 
-        scraping_results = scraping_service.scrape_pending_articles(
-            limit=1000
-        )
+        scraping_results = scraping_service.scrape_pending_articles(limit=1000)
 
         db.commit()
 
@@ -118,10 +112,7 @@ def main() -> None:
         db.commit()
 
         settings = get_settings()
-        story_ids = [
-            story["id"]
-            for story in grouping_report.get("stories", [])
-        ]
+        story_ids = [story["id"] for story in grouping_report.get("stories", [])]
 
         if settings.genre_classification_pipeline_enabled and story_ids:
             try:
@@ -138,7 +129,9 @@ def main() -> None:
             except Exception:
                 logger.exception("Genre classification failed")
 
-        logger.info("News pipeline completed successfully: %s articles grouped", assigned)
+        logger.info(
+            "News pipeline completed successfully: %s articles grouped", assigned
+        )
 
     except Exception:
         db.rollback()

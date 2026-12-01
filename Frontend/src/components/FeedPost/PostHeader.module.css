@@ -26,6 +26,9 @@
 
 .headerMenu {
   grid-area: menu;
+  display: flex;
+  align-items: center;
+  gap: 2px;
 }
 
 @container feed (max-width: 560px) {
@@ -82,6 +85,11 @@
   outline-offset: -3px;
 }
 
+.menuItem[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
 .menuItem svg {
   flex: none;
   margin-top: 1px;
@@ -112,6 +120,41 @@
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.02em;
+}
+
+/*
+ * With more sources: the avatar in front, a second circle tucked behind it
+ * on the right, showing "+3" in the part that peeks out.
+ */
+.avatarStack {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.avatarStack .avatar {
+  position: relative;
+  z-index: 1;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.avatarCount {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 42px;
+  height: 40px;
+  margin-left: -18px;
+  padding-left: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .who {
@@ -148,7 +191,18 @@
   min-width: 0;
 }
 
-/* Non-interactive label pill (topic, location) */
+/* The story's tags: a list, so screen readers announce how many there are. */
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: inherit;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Non-interactive label pill (topic, tag, location) */
 .pill {
   display: inline-flex;
   align-items: center;

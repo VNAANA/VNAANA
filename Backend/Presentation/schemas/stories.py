@@ -4,7 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from Backend.Logic.domain.story import StoryStatus
-from Backend.Presentation.schemas.articles import ArticleSummary, ArticleRead
+from Backend.Presentation.schemas.articles import ArticleRead, ArticleSummary
 from Backend.Presentation.schemas.common import ORMModel, TagRead
 
 
@@ -75,6 +75,29 @@ class StoryListItem(ORMModel):
     status: StoryStatus
     first_published_at: datetime | None
     last_updated_at: datetime
+    translated_into: str | None = Field(
+        default=None,
+        description=(
+            "The language the whole story is shown in, when it was translated. "
+            "None: the original Dutch, or only partly translated."
+        ),
+    )
+
+
+class StoryLeadArticleRead(ArticleSummary):
+    """The article a story card leads with. No content, to keep lists small."""
+
+    description: str | None
+    img_url: str | None = None
+    author: str | None = None
+
+
+class StoryCardRead(StoryListItem):
+    """A story in a list (GET /stories, the For you feed)."""
+
+    context: str | None
+    tags: list[StoryTagRead]
+    lead_article: StoryLeadArticleRead | None
 
 
 class StoryRead(StoryListItem):

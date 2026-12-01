@@ -9,8 +9,11 @@ The caller owns the transaction (commit/rollback), like the other services.
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from Backend.Logic.Algorithm.checked_off import drop_checked_off, start_of_hour
 from Backend.Logic.Algorithm.decay import LIFETIME_DAYS
+from Backend.Logic.Algorithm.explore import EXPLORE_CHANCE, mix_in_neutral
 from Backend.Logic.Algorithm.ranking import is_unlocked, rank_stories
+from Backend.Logic.Algorithm.reactions import current_reactions
 from Backend.Logic.Algorithm.scoring import score_user
 from Backend.Logic.Algorithm.shared_types import TagScores
 from Backend.Logic.domain.feed import Feed, FeedStatus
@@ -24,10 +27,13 @@ class AlgorithmService:
         self,
         algorithm: AlgorithmRepository,
         users: UserRepository,
+        explore_chance: float = EXPLORE_CHANCE,
     ):
         self.algorithm = algorithm
         self.users = users
-
+        # A parameter so a test can turn the neutral picks off (0) and check
+        # the plain ranking.
+        self.explore_chance = explore_chance
 
     def run_scoring(self, now: datetime | None = None) -> int:
         """Recompute and store the tag scores of every consented user.
@@ -53,7 +59,8 @@ class AlgorithmService:
         since = now - timedelta(days=LIFETIME_DAYS)
 
         events = self.algorithm.list_events_since(user_id, since)
-        reactions = self.algorithm.list_reactions_since(user_id, since)
+        # Likes and dislikes are engagement events, not story_reactions rows.
+        reactions = current_reactions(events)
         declared_tags = self.algorithm.list_declared_tags(user_id)
 
         story_ids = {event.story_id for event in events if event.story_id is not None}
@@ -61,7 +68,6 @@ class AlgorithmService:
         story_tags = self.algorithm.get_story_tags(list(story_ids))
 
         return score_user(events, reactions, declared_tags, story_tags, now)
-
 
     def get_feed(
         self,
@@ -98,9 +104,29 @@ class AlgorithmService:
         if not is_unlocked(tag_scores, has_declared_tags=has_declared_tags):
             return Feed(FeedStatus.locked)
 
-        stories = self.algorithm.list_candidate_stories(now - timedelta(days=LIFETIME_DAYS))
+        since = now - timedelta(days=LIFETIME_DAYS)
+        hour = start_of_hour(now)
+
+        # Events from this hour only count from the next one, so the feed
+        # (and its paging) stays the same for the whole hour.
+        last_event_at = self.algorithm.list_last_event_per_story(
+            user_id, since, before=hour
+        )
+        stories = drop_checked_off(
+            self.algorithm.list_candidate_stories(since), last_event_at
+        )
         story_tags = self.algorithm.get_story_tags([story.id for story in stories])
 
         ranked = rank_stories(stories, story_tags, tag_scores, now)
 
-        return Feed(FeedStatus.available, ranked[offset:offset + limit])
+        # The whole feed is built first and only then cut into a page: the
+        # same seed gives the same feed, so page 2 continues where page 1 ended.
+        feed = mix_in_neutral(
+            ranked,
+            story_tags,
+            tag_scores,
+            seed=f"{user_id}:{hour.isoformat()}",
+            chance=self.explore_chance,
+        )
+
+        return Feed(FeedStatus.available, feed[offset : offset + limit])

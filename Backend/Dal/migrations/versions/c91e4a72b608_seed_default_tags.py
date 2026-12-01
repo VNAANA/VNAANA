@@ -6,13 +6,12 @@ Create Date: 2026-11-02
 
 """
 
-from typing import Sequence, Union
 import uuid
+from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects.postgresql import insert
-
 
 revision: str = "c91e4a72b608"
 down_revision: Union[str, Sequence[str], None] = "fdf3a95033c6"
@@ -44,10 +43,15 @@ def upgrade() -> None:
     )
     # Supply IDs explicitly: the model's Python default is not a server default.
     rows = [
-        {"id": uuid.uuid5(uuid.NAMESPACE_URL, f"vnaana:default-tag:{name}"), "name": name}
+        {
+            "id": uuid.uuid5(uuid.NAMESPACE_URL, f"vnaana:default-tag:{name}"),
+            "name": name,
+        }
         for name in TAG_NAMES
     ]
-    op.execute(insert(tags).values(rows).on_conflict_do_nothing(index_elements=["name"]))
+    op.execute(
+        insert(tags).values(rows).on_conflict_do_nothing(index_elements=["name"])
+    )
 
 
 def downgrade() -> None:

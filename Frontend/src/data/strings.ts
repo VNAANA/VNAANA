@@ -3,9 +3,7 @@
  * language; components read the labels with useStrings().
  * Dutch is typed against English, so a missing translation fails the build.
  */
-import type { TagName } from './tags'
 import type { Topic } from '../types'
-import type { ExploreFilter } from '../utils/explore'
 import type { Language } from '../utils/language'
 
 function plural(count: number, one: string, many: string) {
@@ -25,19 +23,18 @@ const en = {
   },
   /** Messages from useAuth while signing in or out */
   auth: {
-    signInFailed: 'We could not finish signing you in. Please refresh to try again.',
+    signInFailed:
+      'We could not finish signing you in. Please refresh to try again.',
     signOutFailed: 'Could not sign out. Please try again.',
   },
   nav: {
     home: 'Virtual News Anchor – home',
     searchLabel: 'Search news',
-    searchPlaceholder: 'Search',
+    searchPlaceholder: 'Search titles',
     main: 'Main',
     forYou: 'For You',
     explore: 'Explore',
     topics: 'Topics',
-    edit: 'Edit',
-    editTopics: 'Edit topics',
     closeTopics: 'Close topics',
     viewProfile: ', view profile',
     profile: 'Profile',
@@ -70,11 +67,15 @@ const en = {
     notices: {
       openingGoogle: 'Opening Google sign-in…',
       googleFailed: 'Could not start Google sign-in. Please try again.',
-      registered: 'Check your inbox for a confirmation link, or log in using your usual method.',
-      loginFailed: 'Could not log in. Check your email and password and try again.',
+      registered:
+        'Check your inbox for a confirmation link, or log in using your usual method.',
+      loginFailed:
+        'Could not log in. Check your email and password and try again.',
       weakPassword: 'Please choose a stronger password and try again.',
-      registrationFailed: 'Could not create your account. If you already registered, try logging in.',
-      connectionFailed: 'Could not reach the sign-in service. Please try again.',
+      registrationFailed:
+        'Could not create your account. If you already registered, try logging in.',
+      connectionFailed:
+        'Could not reach the sign-in service. Please try again.',
     },
   },
   register: {
@@ -88,8 +89,6 @@ const en = {
     confirmPassword: 'Repeat password',
     language: 'Language',
     languageHint: 'Used for every label in the app and for Nova’s answers.',
-    consent:
-      'I agree that Virtual News Anchor may use my data and topic preferences to personalise the news it shows me.',
     submit: 'Create account',
     haveAccount: 'Already have an account?',
     errors: {
@@ -101,47 +100,60 @@ const en = {
       passwordShort: 'Use at least 8 characters.',
       confirmPasswordMissing: 'Repeat your password.',
       passwordMismatch: 'The passwords do not match.',
-      consentMissing: 'Tick the box to agree, so Nova can personalise your news.',
     },
   },
-  /** The required consent pop-up after login, for accounts without consent (e.g. made with Google) */
-  consentPrompt: {
-    title: 'How we personalise your news',
-    text: 'Virtual News Anchor uses your data and topic preferences to personalise the news it shows you.',
-    understand: 'I understand',
-    saveFailed: 'Could not save your consent. Please try again.',
+  /** The onboarding pop-up's two slides: consentPrompt, then topicPrefs */
+  onboarding: {
+    /** e.g. "Step 1 of 2" */
+    step: (step: number, total: number) => `Step ${step} of ${total}`,
+    back: 'Back',
   },
-  /** The topics a user can like or dislike (TAG_NAMES) */
+  /** Onboarding slide 1: Accept or Deny personalisation */
+  consentPrompt: {
+    title: 'Personalise your news?',
+    text: 'Virtual News Anchor can use your reading activity and topic preferences to pick the news in your For You feed. If you deny, you get the same news as everyone else and nothing you do is used to personalise it. You can change this any time in your profile.',
+    accept: 'Accept',
+    deny: 'Deny',
+    saveFailed: 'Could not save your choice. Please try again.',
+  },
+  /**
+   * Names for the database tags (GET /tags), keyed by the tag name in lower
+   * case. Read with tagLabel(); a tag missing here shows its database name.
+   */
   tags: {
-    Politics: 'Politics',
-    Technology: 'Technology',
-    Sports: 'Sports',
-    Climate: 'Climate',
-    Economy: 'Economy',
-    Health: 'Health',
-    Entertainment: 'Entertainment',
-    World: 'World',
-    Culture: 'Culture',
-    Science: 'Science',
-    Domestic: 'Domestic',
-    International: 'International',
-  } as Record<TagName, string>,
+    politics: 'Politics',
+    technology: 'Technology',
+    sports: 'Sports',
+    climate: 'Climate',
+    economy: 'Economy',
+    health: 'Health',
+    entertainment: 'Entertainment',
+    'social issues': 'Social issues',
+    culture: 'Culture',
+    science: 'Science',
+    domestic: 'Domestic',
+    international: 'International',
+  } as Record<string, string | undefined>,
   topicPrefs: {
     title: 'What news do you want?',
-    intro: 'Pick topics you like and topics you’d rather see less of. A topic can be in only one list.',
+    intro:
+      'Pick up to 3 topics you like and up to 3 you’d rather see less of. A topic can be in only one list. You can only choose these once.',
     liked: 'Liked topics',
-    likedHint: 'Shown first in your feed and sidebar.',
+    likedHint: 'You’ll see more of these.',
     disliked: 'Disliked topics',
     dislikedHint: 'You’ll see less of these.',
+    /** Shown under each list, e.g. "2 of 3 chosen" */
+    chosen: (count: number, max: number) => `${count} of ${max} chosen`,
+    limitReached: '(limit reached)',
     inLiked: '(already in liked topics)',
     inDisliked: '(already in disliked topics)',
     save: 'Save topics',
     saving: 'Saving…',
     saveFailed: 'Could not save your topics. Please try again.',
     skip: 'Skip for now',
-    cancel: 'Cancel',
-    profileHint: 'Changes are saved straight away.',
-    likedMark: '(liked)',
+    tagsLoading: 'Loading topics…',
+    tagsFailed: 'We couldn’t load the topics.',
+    retry: 'Try again',
   },
   profile: {
     title: 'Profile',
@@ -149,18 +161,34 @@ const en = {
     languageHint: 'Used for every label in the app and for Nova’s answers.',
     languageSaveFailed: 'Could not save your language. Please try again.',
     accountActions: 'Account actions',
+    personalisation: 'Personalisation',
+    personalisationLabel: 'Personalise my For You feed',
+    personalisationOn:
+      'Your reading activity and topics are used to pick your news.',
+    personalisationOff:
+      'You see the same news as everyone else. Turning this off deletes your likes and reading activity; your topics are kept.',
+    personalisationSaveFailed: 'Could not save your choice. Please try again.',
     authMethods: 'Authentication Methods',
-    googleStatus: { checking: 'Checking Google connection…', connected: 'Google connected', disconnected: 'Google not connected', unavailable: 'Could not verify the Google connection.' },
+    googleStatus: {
+      checking: 'Checking Google connection…',
+      connected: 'Google connected',
+      disconnected: 'Google not connected',
+      unavailable: 'Could not verify the Google connection.',
+    },
     retryMethods: 'Check again',
-    passwordHint: 'Set or change your password here to sign in with your email address.',
+    passwordHint:
+      'Set or change your password here to sign in with your email address.',
     managePassword: 'Manage Password',
     connectGoogle: 'Connect Google Account',
     verificationCode: 'Enter the verification code Supabase sent you',
     linkResult: {
       linked: 'Google is connected to this account.',
-      conflict: 'That Google account is already connected to another account. Choose a different Google account.',
-      disabled: 'Connecting Google is disabled for this project. Contact the administrator.',
-      failed: 'Google could not be connected. Sign in again and retry from Profile.',
+      conflict:
+        'That Google account is already connected to another account. Choose a different Google account.',
+      disabled:
+        'Connecting Google is disabled for this project. Contact the administrator.',
+      failed:
+        'Google could not be connected. Sign in again and retry from Profile.',
     },
     newPassword: 'New password',
     currentPassword: 'Current password',
@@ -168,18 +196,15 @@ const en = {
     addPassword: 'Add password login',
     changePassword: 'Change password',
     passwordEnabled: 'Email and password login enabled',
-    passwordUnavailable: 'Could not verify password status. Check again to manage your password.',
+    passwordUnavailable:
+      'Could not verify password status. Check again to manage your password.',
     setPassword: 'Save password',
     passwordResult: {
       saved: 'Password saved successfully.',
       mismatch: 'Your new passwords do not match.',
       incorrect: 'Check your current password and try again.',
-      failed: 'Could not save the password. Check your verification code or sign in again and retry.',
-    },
-    tabs: {
-      label: 'Profile sections',
-      settings: 'Profile settings',
-      topics: 'Topics',
+      failed:
+        'Could not save the password. Check your verification code or sign in again and retry.',
     },
     notLoggedIn: {
       before: 'You’re not logged in. ',
@@ -194,29 +219,58 @@ const en = {
     loadFailed: 'We couldn’t load the news right now.',
     retry: 'Try again',
     caughtUp: 'You’re all caught up for this morning.',
+    empty: 'There are no stories yet. Check back soon.',
+    loadingMore: 'Loading more stories…',
+    loadMoreFailed: 'We couldn’t load more stories.',
   },
   explore: {
     title: 'Explore',
     subtitle: 'Discover news beyond your usual topics.',
     skipToContent: 'Skip to Explore',
     filtersLabel: 'Filter articles',
-    filters: {
-      all: 'All',
-    } as Record<ExploreFilter, string>,
+    all: 'All',
+    filter: 'Filter',
+    filterCount: (count: number) =>
+      `Filter, ${plural(count, 'tag', 'tags')} selected`,
+    filterByTags: 'Filter by tags',
+    filterHint: 'Shows stories with any of the selected tags.',
+    removeTag: (tag: string) => `Remove filter: ${tag}`,
+    clearFilters: 'Clear all',
+    done: 'Done',
+    tagsLoading: 'Loading tags…',
+    tagsFailed: 'We couldn’t load the tags.',
     loading: 'Loading articles…',
     loadFailed: 'We couldn’t load articles right now.',
+    loadingMore: 'Loading more articles…',
+    loadMoreFailed: 'We couldn’t load more articles.',
     retry: 'Try again',
-    empty: (filter: string) => `Nothing in ${filter} right now — try another topic.`,
+    empty: (filter: string) =>
+      `Nothing in ${filter} right now — try another topic.`,
     emptyAll: 'Nothing to explore right now. Check back soon.',
     showAll: 'Show all',
+    searchSummary: (query: string, tags: string | null) =>
+      `Titles with “${query}” in ${tags ?? 'all topics'}`,
+    searchEmpty: (query: string, tags: string | null) =>
+      `No titles with “${query}” in ${tags ?? 'any topic'}.`,
+    clearSearchShort: 'Clear search',
+    searchAllTopics: 'Search all topics',
+    readerLabel: 'Stories from Explore',
+    backToExplore: 'Back to Explore',
+    readerEnd: 'You’ve seen everything in Explore.',
     explainer: 'Explainer',
   },
   briefing: {
     label: 'Nova · your news anchor',
-    greeting: (firstName: string | undefined, forYou: number, dontMiss: number) =>
+    greeting: (
+      firstName: string | undefined,
+      forYou: number,
+      dontMiss: number,
+    ) =>
       `Morning, ${firstName ?? 'there'}. ${plural(forYou, 'article', 'articles')} picked for you, plus ${dontMiss} you shouldn’t miss.`,
-    opened: (opened: number, total: number) => `${opened} of ${total} articles opened. `,
-    meta: (minutes: number, updatedAt: string) => `About ${minutes} min · updated ${updatedAt}`,
+    opened: (opened: number, total: number) =>
+      `${opened} of ${total} articles opened. `,
+    meta: (minutes: number, updatedAt: string) =>
+      `About ${minutes} min · updated ${updatedAt}`,
     dismiss: 'Dismiss Nova’s briefing',
   },
   post: {
@@ -227,10 +281,16 @@ const en = {
     verifiedPublisher: 'Verified publisher',
     byAuthor: (author: string) => `By ${author} · `,
     location: 'Location: ',
+    tags: 'Tags',
+    scope: { domestic: 'Domestic news', international: 'International news' },
     moreOptions: 'More options',
     postOptions: 'Post options',
     notInterested: 'Not interested',
     notInterestedHint: 'Show fewer articles like this',
+    translate: 'Translate',
+    translateHint: 'Show this story in English',
+    translating: 'Translating…',
+    translateFailed: 'This story couldn’t be translated. Try again later.',
     timeAgo: {
       justNow: 'Just now',
       minutes: (n: number) => `${n}m ago`,
@@ -239,8 +299,8 @@ const en = {
     },
     parts: {
       whatHappened: 'What happened',
-      why: 'Why it matters',
-      fullArticle: 'Full article',
+      why: 'AI Summary',
+      context: 'Original Article',
       readMore: 'Read more',
     },
     carousel: {
@@ -248,8 +308,10 @@ const en = {
       rolePart: 'part',
       label: (title: string, count: number) =>
         `${title}, in ${count} parts. Use the left and right arrow keys to move.`,
-      partLabel: (n: number, count: number, label: string) => `${n} of ${count}: ${label}`,
-      announce: (n: number, count: number, label: string) => `Part ${n} of ${count}: ${label}`,
+      partLabel: (n: number, count: number, label: string) =>
+        `${n} of ${count}: ${label}`,
+      announce: (n: number, count: number, label: string) =>
+        `Part ${n} of ${count}: ${label}`,
       previous: (label: string) => `Previous: ${label}`,
       next: (label: string) => `Next: ${label}`,
     },
@@ -265,42 +327,50 @@ const en = {
     },
     why: {
       notExplained: 'Nova hasn’t explained this one yet',
-      readNextSlide: 'Until then, you can read the whole article on the next slide.',
-      readOnPublisher: (publisher: string) => `The full text isn’t available here yet. Read it on ${publisher}.`,
+      readNextSlide:
+        'Until then, you can read the background on the next slide.',
+      readOnPublisher: (publisher: string) =>
+        `The full text isn’t available here yet. Read it on ${publisher}.`,
       background: 'Background:',
-      aiSummary: (sources: number) => `AI summary from ${plural(sources, 'source', 'sources')}`,
+      aiSummary: (sources: number) =>
+        `AI summary from ${plural(sources, 'source', 'sources')}`,
       notCompared: 'Nova hasn’t compared this article with other sources yet.',
     },
     readMore: {
       fullStoryOn: (publisher: string) => `Full article on ${publisher}`,
       minRead: (minutes: number) => `${minutes} min read`,
       readArticle: 'Read the article',
-      otherPerspectives: 'Other perspectives',
+      alsoCovered: (count: number) =>
+        `Also covered by ${plural(count, 'other source', 'other sources')}`,
+      coverageLoading: 'Loading the other sources…',
+      coverageFailed: 'Couldn’t load the other sources.',
+      retry: 'Try again',
       stillCurious: 'Still curious? Ask Nova',
     },
   },
   nova: {
     askNova: 'Ask Nova',
     conversation: 'Conversation with Nova',
-    previewWithDescription: 'Full article text is unavailable. Nova is using only the headline and available description.',
-    previewHeadlineOnly: 'Full article text is unavailable. Nova is using only the headline.',
-    tooLong: 'Ask Nova is unavailable: this article exceeds the 12,000-character AI limit.',
-    fullArticleOnly: 'Nova answers using only this original article, not other sources or previous messages.',
-    previewOnly: 'Questions are answered only when the available preview supports them.',
-    missingText: 'Ask Nova is unavailable because the original article text is missing.',
+    storyOnly:
+      'Nova answers using only the original articles linked to this story, not other sources. Follow-up questions can refer to your last two questions.',
+    missingText:
+      'Ask Nova is unavailable because this story has no linked articles.',
     youAsked: 'You asked: ',
     novaReplied: 'Nova replied: ',
-    notAnswered: 'Not answered from this article',
-    submittedUrl: 'Submitted article URL:',
+    notAnswered: 'Not answered from this story’s articles',
+    sources: 'Sources:',
     notCertain: 'Not certain:',
-    checking: 'Nova is checking the article…',
-    inputLabel: 'Ask Nova about this article',
+    checking: 'Nova is checking the story’s articles…',
+    inputLabel: 'Ask Nova about this story',
     placeholder: 'Ask Nova anything…',
     send: 'Send question to Nova',
     suggestions: 'Suggested questions',
     errors: {
-      unreachable: 'Cannot reach the AI service. Check that the backend is running.',
-      invalidRequest: 'The article or question is invalid or too long.',
+      unreachable:
+        'Cannot reach the AI service. Check that the backend is running.',
+      invalidRequest:
+        'The question is invalid, or this story’s articles are too long for Nova.',
+      notFound: 'This story is no longer available.',
       modelUnavailable: 'The AI model is unavailable. Please try again later.',
       failed: 'Nova could not answer right now. Please try again.',
       invalidResponse: 'The AI service returned an invalid response.',
@@ -326,19 +396,18 @@ const nl: Strings = {
     opensInNewTab: '(opent in een nieuw tabblad)',
   },
   auth: {
-    signInFailed: 'We konden het inloggen niet afronden. Vernieuw de pagina om het opnieuw te proberen.',
+    signInFailed:
+      'We konden het inloggen niet afronden. Vernieuw de pagina om het opnieuw te proberen.',
     signOutFailed: 'Uitloggen is niet gelukt. Probeer het opnieuw.',
   },
   nav: {
     home: 'Virtual News Anchor – startpagina',
     searchLabel: 'Zoeken in het nieuws',
-    searchPlaceholder: 'Zoeken',
+    searchPlaceholder: 'Zoek in titels',
     main: 'Hoofdmenu',
     forYou: 'Voor jou',
     explore: 'Ontdekken',
     topics: 'Onderwerpen',
-    edit: 'Bewerken',
-    editTopics: 'Onderwerpen bewerken',
     closeTopics: 'Onderwerpen sluiten',
     viewProfile: ', profiel bekijken',
     profile: 'Profiel',
@@ -370,12 +439,17 @@ const nl: Strings = {
     },
     notices: {
       openingGoogle: 'Inloggen met Google wordt geopend…',
-      googleFailed: 'Inloggen met Google kon niet worden gestart. Probeer het opnieuw.',
-      registered: 'Controleer je inbox voor een bevestigingslink of log in op de gebruikelijke manier.',
-      loginFailed: 'Inloggen is mislukt. Controleer je e-mailadres en wachtwoord en probeer het opnieuw.',
+      googleFailed:
+        'Inloggen met Google kon niet worden gestart. Probeer het opnieuw.',
+      registered:
+        'Controleer je inbox voor een bevestigingslink of log in op de gebruikelijke manier.',
+      loginFailed:
+        'Inloggen is mislukt. Controleer je e-mailadres en wachtwoord en probeer het opnieuw.',
       weakPassword: 'Kies een sterker wachtwoord en probeer het opnieuw.',
-      registrationFailed: 'Je account aanmaken is mislukt. Probeer in te loggen als je al geregistreerd bent.',
-      connectionFailed: 'De inlogservice is niet bereikbaar. Probeer het opnieuw.',
+      registrationFailed:
+        'Je account aanmaken is mislukt. Probeer in te loggen als je al geregistreerd bent.',
+      connectionFailed:
+        'De inlogservice is niet bereikbaar. Probeer het opnieuw.',
     },
   },
   register: {
@@ -388,9 +462,8 @@ const nl: Strings = {
     passwordHint: 'Minstens 8 tekens.',
     confirmPassword: 'Herhaal wachtwoord',
     language: 'Taal',
-    languageHint: 'Geldt voor alle teksten in de app en voor de antwoorden van Nova.',
-    consent:
-      'Ik ga ermee akkoord dat Virtual News Anchor mijn gegevens en voorkeuren voor onderwerpen gebruikt om het nieuws voor mij te personaliseren.',
+    languageHint:
+      'Geldt voor alle teksten in de app en voor de antwoorden van Nova.',
     submit: 'Account aanmaken',
     haveAccount: 'Heb je al een account?',
     errors: {
@@ -402,64 +475,92 @@ const nl: Strings = {
       passwordShort: 'Gebruik minstens 8 tekens.',
       confirmPasswordMissing: 'Herhaal je wachtwoord.',
       passwordMismatch: 'De wachtwoorden komen niet overeen.',
-      consentMissing: 'Vink het vakje aan om akkoord te gaan, zodat Nova je nieuws kan personaliseren.',
     },
   },
+  onboarding: {
+    step: (step, total) => `Stap ${step} van ${total}`,
+    back: 'Terug',
+  },
   consentPrompt: {
-    title: 'Zo personaliseren we je nieuws',
-    text: 'Virtual News Anchor gebruikt je gegevens en voorkeuren voor onderwerpen om het nieuws dat je ziet te personaliseren.',
-    understand: 'Ik begrijp het',
-    saveFailed: 'Je toestemming kon niet worden opgeslagen. Probeer het opnieuw.',
+    title: 'Je nieuws personaliseren?',
+    text: 'Virtual News Anchor kan je leesgedrag en voorkeuren voor onderwerpen gebruiken om het nieuws in je Voor jou-feed te kiezen. Als je weigert, krijg je hetzelfde nieuws als iedereen en wordt niets wat je doet gebruikt om het te personaliseren. Je kunt dit altijd wijzigen in je profiel.',
+    accept: 'Accepteren',
+    deny: 'Weigeren',
+    saveFailed: 'Je keuze kon niet worden opgeslagen. Probeer het opnieuw.',
   },
   tags: {
-    Politics: 'Politiek',
-    Technology: 'Technologie',
-    Sports: 'Sport',
-    Climate: 'Klimaat',
-    Economy: 'Economie',
-    Health: 'Gezondheid',
-    Entertainment: 'Entertainment',
-    World: 'Wereld',
-    Culture: 'Cultuur',
-    Science: 'Wetenschap',
-    Domestic: 'Binnenland',
-    International: 'Buitenland',
+    politics: 'Politiek',
+    technology: 'Technologie',
+    sports: 'Sport',
+    climate: 'Klimaat',
+    economy: 'Economie',
+    health: 'Gezondheid',
+    entertainment: 'Entertainment',
+    'social issues': 'Maatschappij',
+    culture: 'Cultuur',
+    science: 'Wetenschap',
+    domestic: 'Binnenland',
+    international: 'Buitenland',
   },
   topicPrefs: {
     title: 'Welk nieuws wil je zien?',
-    intro: 'Kies onderwerpen die je leuk vindt en onderwerpen waar je minder van wilt zien. Een onderwerp kan maar in één lijst staan.',
+    intro:
+      'Kies maximaal 3 onderwerpen die je leuk vindt en maximaal 3 waar je minder van wilt zien. Een onderwerp kan maar in één lijst staan. Je kunt dit maar één keer kiezen.',
     liked: 'Leuke onderwerpen',
-    likedHint: 'Komen als eerste in je feed en zijbalk.',
+    likedHint: 'Hier zie je meer van.',
     disliked: 'Minder leuke onderwerpen',
     dislikedHint: 'Hier zie je minder van.',
+    chosen: (count, max) => `${count} van ${max} gekozen`,
+    limitReached: '(maximum bereikt)',
     inLiked: '(staat al bij leuke onderwerpen)',
     inDisliked: '(staat al bij minder leuke onderwerpen)',
     save: 'Onderwerpen opslaan',
     saving: 'Opslaan…',
-    saveFailed: 'Je onderwerpen konden niet worden opgeslagen. Probeer het opnieuw.',
+    saveFailed:
+      'Je onderwerpen konden niet worden opgeslagen. Probeer het opnieuw.',
     skip: 'Nu overslaan',
-    cancel: 'Annuleren',
-    profileHint: 'Wijzigingen worden meteen opgeslagen.',
-    likedMark: '(leuk)',
+    tagsLoading: 'Onderwerpen worden geladen…',
+    tagsFailed: 'We konden de onderwerpen niet laden.',
+    retry: 'Opnieuw proberen',
   },
   profile: {
     title: 'Profiel',
     language: 'Taal',
-    languageHint: 'Geldt voor alle teksten in de app en voor de antwoorden van Nova.',
-    languageSaveFailed: 'Je taal kon niet worden opgeslagen. Probeer het opnieuw.',
+    languageHint:
+      'Geldt voor alle teksten in de app en voor de antwoorden van Nova.',
+    languageSaveFailed:
+      'Je taal kon niet worden opgeslagen. Probeer het opnieuw.',
     accountActions: 'Accountacties',
+    personalisation: 'Personalisatie',
+    personalisationLabel: 'Mijn Voor jou-feed personaliseren',
+    personalisationOn:
+      'Je leesgedrag en onderwerpen worden gebruikt om je nieuws te kiezen.',
+    personalisationOff:
+      'Je ziet hetzelfde nieuws als iedereen. Als je dit uitzet, worden je likes en leesgedrag verwijderd; je onderwerpen blijven bewaard.',
+    personalisationSaveFailed:
+      'Je keuze kon niet worden opgeslagen. Probeer het opnieuw.',
     authMethods: 'Inlogmethoden',
-    googleStatus: { checking: 'Google-koppeling controleren…', connected: 'Google gekoppeld', disconnected: 'Google niet gekoppeld', unavailable: 'De Google-koppeling kon niet worden gecontroleerd.' },
+    googleStatus: {
+      checking: 'Google-koppeling controleren…',
+      connected: 'Google gekoppeld',
+      disconnected: 'Google niet gekoppeld',
+      unavailable: 'De Google-koppeling kon niet worden gecontroleerd.',
+    },
     retryMethods: 'Opnieuw controleren',
-    passwordHint: 'Stel hier je wachtwoord in of wijzig het om met je e-mailadres in te loggen.',
+    passwordHint:
+      'Stel hier je wachtwoord in of wijzig het om met je e-mailadres in te loggen.',
     managePassword: 'Wachtwoord beheren',
     connectGoogle: 'Google-account koppelen',
-    verificationCode: 'Voer de verificatiecode in die Supabase je heeft gestuurd',
+    verificationCode:
+      'Voer de verificatiecode in die Supabase je heeft gestuurd',
     linkResult: {
       linked: 'Google is gekoppeld aan dit account.',
-      conflict: 'Dit Google-account is al gekoppeld aan een ander account. Kies een ander Google-account.',
-      disabled: 'Google koppelen is uitgeschakeld voor dit project. Neem contact op met de beheerder.',
-      failed: 'Google koppelen is mislukt. Log opnieuw in en probeer het via Profiel.',
+      conflict:
+        'Dit Google-account is al gekoppeld aan een ander account. Kies een ander Google-account.',
+      disabled:
+        'Google koppelen is uitgeschakeld voor dit project. Neem contact op met de beheerder.',
+      failed:
+        'Google koppelen is mislukt. Log opnieuw in en probeer het via Profiel.',
     },
     newPassword: 'Nieuw wachtwoord',
     currentPassword: 'Huidig wachtwoord',
@@ -467,18 +568,15 @@ const nl: Strings = {
     addPassword: 'Inloggen met wachtwoord instellen',
     changePassword: 'Wachtwoord wijzigen',
     passwordEnabled: 'Inloggen met e-mail en wachtwoord ingeschakeld',
-    passwordUnavailable: 'De wachtwoordstatus kon niet worden gecontroleerd. Probeer het opnieuw.',
+    passwordUnavailable:
+      'De wachtwoordstatus kon niet worden gecontroleerd. Probeer het opnieuw.',
     setPassword: 'Wachtwoord opslaan',
     passwordResult: {
       saved: 'Je wachtwoord is opgeslagen.',
       mismatch: 'Je nieuwe wachtwoorden komen niet overeen.',
       incorrect: 'Controleer je huidige wachtwoord en probeer het opnieuw.',
-      failed: 'Opslaan is mislukt. Controleer je verificatiecode of log opnieuw in.',
-    },
-    tabs: {
-      label: 'Onderdelen van je profiel',
-      settings: 'Profielinstellingen',
-      topics: 'Onderwerpen',
+      failed:
+        'Opslaan is mislukt. Controleer je verificatiecode of log opnieuw in.',
     },
     notLoggedIn: {
       before: 'Je bent niet ingelogd. ',
@@ -493,21 +591,43 @@ const nl: Strings = {
     loadFailed: 'We konden het nieuws nu niet laden.',
     retry: 'Opnieuw proberen',
     caughtUp: 'Je bent helemaal bij voor vanochtend.',
+    empty: 'Er zijn nog geen verhalen. Kom straks terug.',
+    loadingMore: 'Meer verhalen laden…',
+    loadMoreFailed: 'We konden niet meer verhalen laden.',
   },
   explore: {
     title: 'Ontdekken',
     subtitle: 'Ontdek nieuws buiten je vaste onderwerpen.',
     skipToContent: 'Naar Ontdekken',
     filtersLabel: 'Artikelen filteren',
-    filters: {
-      all: 'Alles',
-    },
+    all: 'Alles',
+    filter: 'Filter',
+    filterCount: (count) =>
+      `Filter, ${plural(count, 'tag', 'tags')} geselecteerd`,
+    filterByTags: 'Filteren op tags',
+    filterHint: 'Toont verhalen met minstens één van de gekozen tags.',
+    removeTag: (tag) => `Filter verwijderen: ${tag}`,
+    clearFilters: 'Alles wissen',
+    done: 'Klaar',
+    tagsLoading: 'Tags worden geladen…',
+    tagsFailed: 'We konden de tags niet laden.',
     loading: 'Artikelen worden geladen…',
     loadFailed: 'We konden de artikelen nu niet laden.',
+    loadingMore: 'Meer artikelen laden…',
+    loadMoreFailed: 'We konden niet meer artikelen laden.',
     retry: 'Opnieuw proberen',
     empty: (filter) => `Nu niets in ${filter} — probeer een ander onderwerp.`,
     emptyAll: 'Er is nu niets te ontdekken. Kom straks terug.',
     showAll: 'Alles tonen',
+    searchSummary: (query, tags) =>
+      `Titels met ‘${query}’ in ${tags ?? 'alle onderwerpen'}`,
+    searchEmpty: (query, tags) =>
+      `Geen titels met ‘${query}’ in ${tags ?? 'welk onderwerp dan ook'}.`,
+    clearSearchShort: 'Zoekopdracht wissen',
+    searchAllTopics: 'Zoek in alle onderwerpen',
+    readerLabel: 'Verhalen uit Ontdekken',
+    backToExplore: 'Terug naar Ontdekken',
+    readerEnd: 'Je hebt alles in Ontdekken gezien.',
     explainer: 'Uitleg',
   },
   briefing: {
@@ -515,7 +635,8 @@ const nl: Strings = {
     greeting: (firstName, forYou, dontMiss) =>
       `Goedemorgen${firstName ? `, ${firstName}` : ''}. ${plural(forYou, 'verhaal', 'verhalen')} voor je uitgekozen, plus ${dontMiss} die je niet mag missen.`,
     opened: (opened, total) => `${opened} van ${total} verhalen geopend. `,
-    meta: (minutes, updatedAt) => `Ongeveer ${minutes} min · bijgewerkt om ${updatedAt}`,
+    meta: (minutes, updatedAt) =>
+      `Ongeveer ${minutes} min · bijgewerkt om ${updatedAt}`,
     dismiss: 'Briefing van Nova sluiten',
   },
   post: {
@@ -526,10 +647,20 @@ const nl: Strings = {
     verifiedPublisher: 'Geverifieerde uitgever',
     byAuthor: (author) => `Door ${author} · `,
     location: 'Locatie: ',
+    tags: 'Tags',
+    scope: {
+      domestic: 'Binnenlands nieuws',
+      international: 'Buitenlands nieuws',
+    },
     moreOptions: 'Meer opties',
     postOptions: 'Berichtopties',
     notInterested: 'Niet geïnteresseerd',
     notInterestedHint: 'Toon minder verhalen zoals dit',
+    translate: 'Vertalen',
+    translateHint: 'Toon dit verhaal in het Engels',
+    translating: 'Bezig met vertalen…',
+    translateFailed:
+      'Dit verhaal kon niet worden vertaald. Probeer het later opnieuw.',
     timeAgo: {
       justNow: 'Zojuist',
       minutes: (n) => `${n} min geleden`,
@@ -539,7 +670,7 @@ const nl: Strings = {
     parts: {
       whatHappened: 'Wat er gebeurde',
       why: 'Waarom het ertoe doet',
-      fullArticle: 'Volledig artikel',
+      context: 'Achtergrond',
       readMore: 'Lees meer',
     },
     carousel: {
@@ -564,43 +695,53 @@ const nl: Strings = {
     },
     why: {
       notExplained: 'Nova heeft dit verhaal nog niet uitgelegd',
-      readNextSlide: 'Tot die tijd kun je het hele artikel op de volgende dia lezen.',
-      readOnPublisher: (publisher) => `De volledige tekst is hier nog niet beschikbaar. Lees het op ${publisher}.`,
+      readNextSlide:
+        'Tot die tijd kun je de achtergrond op de volgende dia lezen.',
+      readOnPublisher: (publisher) =>
+        `De volledige tekst is hier nog niet beschikbaar. Lees het op ${publisher}.`,
       background: 'Achtergrond:',
-      aiSummary: (sources) => `AI-samenvatting uit ${plural(sources, 'bron', 'bronnen')}`,
-      notCompared: 'Nova heeft dit artikel nog niet met andere bronnen vergeleken.',
+      aiSummary: (sources) =>
+        `AI-samenvatting uit ${plural(sources, 'bron', 'bronnen')}`,
+      notCompared:
+        'Nova heeft dit artikel nog niet met andere bronnen vergeleken.',
     },
     readMore: {
       fullStoryOn: (publisher) => `Volledig verhaal op ${publisher}`,
       minRead: (minutes) => `${minutes} min lezen`,
       readArticle: 'Lees het artikel',
-      otherPerspectives: 'Andere perspectieven',
+      alsoCovered: (count) =>
+        `Ook gemeld door ${plural(count, 'andere bron', 'andere bronnen')}`,
+      coverageLoading: 'De andere bronnen laden…',
+      coverageFailed: 'De andere bronnen konden niet worden geladen.',
+      retry: 'Opnieuw proberen',
       stillCurious: 'Nog nieuwsgierig? Vraag het Nova',
     },
   },
   nova: {
     askNova: 'Vraag het Nova',
     conversation: 'Gesprek met Nova',
-    previewWithDescription: 'De volledige artikeltekst is niet beschikbaar. Nova gebruikt alleen de kop en de beschikbare beschrijving.',
-    previewHeadlineOnly: 'De volledige artikeltekst is niet beschikbaar. Nova gebruikt alleen de kop.',
-    tooLong: 'Vraag het Nova is niet beschikbaar: dit artikel is langer dan de AI-limiet van 12.000 tekens.',
-    fullArticleOnly: 'Nova antwoordt alleen op basis van dit originele artikel, niet op basis van andere bronnen of eerdere berichten.',
-    previewOnly: 'Vragen worden alleen beantwoord als de beschikbare preview daar genoeg informatie voor geeft.',
-    missingText: 'Vraag het Nova is niet beschikbaar omdat de originele artikeltekst ontbreekt.',
+    storyOnly:
+      'Nova antwoordt alleen op basis van de originele artikelen bij dit verhaal, niet op basis van andere bronnen. Vervolgvragen kunnen verwijzen naar je laatste twee vragen.',
+    missingText:
+      'Vraag het Nova is niet beschikbaar omdat dit verhaal geen gekoppelde artikelen heeft.',
     youAsked: 'Jij vroeg: ',
     novaReplied: 'Nova antwoordde: ',
-    notAnswered: 'Niet beantwoord op basis van dit artikel',
-    submittedUrl: 'URL van het ingestuurde artikel:',
+    notAnswered: 'Niet beantwoord op basis van de artikelen bij dit verhaal',
+    sources: 'Bronnen:',
     notCertain: 'Niet zeker:',
-    checking: 'Nova controleert het artikel…',
+    checking: 'Nova controleert de artikelen bij dit verhaal…',
     inputLabel: 'Vraag Nova iets over dit verhaal',
     placeholder: 'Vraag Nova wat je wilt…',
     send: 'Vraag naar Nova sturen',
     suggestions: 'Voorgestelde vragen',
     errors: {
-      unreachable: 'De AI-service is niet bereikbaar. Controleer of de backend draait.',
-      invalidRequest: 'Het artikel of de vraag is ongeldig of te lang.',
-      modelUnavailable: 'Het AI-model is niet beschikbaar. Probeer het later opnieuw.',
+      unreachable:
+        'De AI-service is niet bereikbaar. Controleer of de backend draait.',
+      invalidRequest:
+        'De vraag is ongeldig, of de artikelen bij dit verhaal zijn te lang voor Nova.',
+      notFound: 'Dit verhaal is niet meer beschikbaar.',
+      modelUnavailable:
+        'Het AI-model is niet beschikbaar. Probeer het later opnieuw.',
       failed: 'Nova kon nu geen antwoord geven. Probeer het opnieuw.',
       invalidResponse: 'De AI-service gaf een ongeldig antwoord.',
     },

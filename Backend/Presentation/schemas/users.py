@@ -1,17 +1,28 @@
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from Backend.Logic.domain.story_reaction import Reaction
 from Backend.Presentation.schemas.common import ORMModel, TagRead
 
-
-TopicName = Literal[
-    "Politics", "Technology", "Sports", "Climate", "Economy", "Health",
-    "Entertainment", "World", "Culture", "Science", "Domestic", "International",
+# Tag names as in GET /tags. Tags live in the database and can be renamed
+# (e.g. "World" -> "Social Issues"), so they are not hardcoded here.
+TopicName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
 ]
+
+
+# Onboarding asks for at most this many liked and this many disliked topics.
+MAX_TOPICS_PER_LIST = 3
 
 
 class TopicPreferences(BaseModel):
@@ -23,7 +34,17 @@ class TopicPreferences(BaseModel):
     @model_validator(mode="after")
     def normalize_topics(self):
         self.liked = list(dict.fromkeys(self.liked))
-        self.disliked = [topic for topic in dict.fromkeys(self.disliked) if topic not in self.liked]
+        self.disliked = [
+            topic for topic in dict.fromkeys(self.disliked) if topic not in self.liked
+        ]
+        if (
+            len(self.liked) > MAX_TOPICS_PER_LIST
+            or len(self.disliked) > MAX_TOPICS_PER_LIST
+        ):
+            raise ValueError(
+                f"Pick at most {MAX_TOPICS_PER_LIST} liked and "
+                f"{MAX_TOPICS_PER_LIST} disliked topics."
+            )
         return self
 
 
@@ -65,7 +86,11 @@ class UserRead(ORMModel):
 
 
 class UserTagsUpdate(BaseModel):
-    tag_ids: list[uuid.UUID] = Field(default_factory=list)
+    """The liked topics from onboarding, as tag IDs."""
+
+    tag_ids: list[uuid.UUID] = Field(
+        default_factory=list, max_length=MAX_TOPICS_PER_LIST
+    )
 
 
 class UserTagRead(ORMModel):

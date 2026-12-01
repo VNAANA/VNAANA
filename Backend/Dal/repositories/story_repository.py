@@ -1,31 +1,53 @@
+from __future__ import annotations
+
 import uuid
+from dataclasses import asdict
+from dataclasses import fields as dataclass_fields
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select, update
+from sqlalchemy import delete, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Row
 from sqlalchemy.orm import Session, selectinload
 
 from Backend.Dal.models import (
+    Article as ArticleModel,
+)
+from Backend.Dal.models import (
+    EngagementEvent as EngagementEventModel,
+)
+from Backend.Dal.models import (
     Story as StoryModel,
+)
+from Backend.Dal.models import (
     StoryArticle as StoryArticleModel,
+)
+from Backend.Dal.models import (
     StoryStatus,
+)
+from Backend.Dal.models import (
     StoryTag as StoryTagModel,
+)
+from Backend.Dal.models import (
     StoryTranslation as StoryTranslationModel,
 )
-from Backend.Logic.domain.story import Story, StoryDetails, StoryTagDetails
-from Backend.Logic.domain.tag import Tag
-from dataclasses import asdict
+from Backend.Dal.repositories.article_repository import ArticleRepository
+from Backend.Logic.domain.story import Story, StoryCard, StoryDetails, StoryTagDetails
 from Backend.Logic.domain.story_article_link import StoryArticleLink
 from Backend.Logic.domain.story_articles import StoryArticleDetails, StoryArticlesPage
 from Backend.Logic.domain.story_translation import StoryTranslation
-from Backend.Dal.repositories.article_repository import ArticleRepository
+from Backend.Logic.domain.tag import Tag
 from Backend.Logic.ports.story_repository import (
     GenreTagWrite,
+)
+from Backend.Logic.ports.story_repository import (
     StoryRepository as StoryRepositoryPort,
 )
+
+# The event the frontend sends once a post was on screen.
+STORY_SEEN = "story_seen"
 
 
 class StoryRepository(StoryRepositoryPort):
@@ -64,31 +86,47 @@ class StoryRepository(StoryRepositoryPort):
         # % and _ are wildcards in LIKE; without this a search for "100%"
         # would match "100" followed by anything. The backslash goes first,
         # otherwise the backslashes added below would get escaped again.
-        return (
-            term
-            .replace("\\", "\\\\")
-            .replace("%", "\\%")
-            .replace("_", "\\_")
-        )
+        return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
     # ---- stories ----
 
     def get(self, story_id: uuid.UUID) -> StoryDetails | None:
-        story = self.db.scalar(select(StoryModel).where(StoryModel.id == story_id).execution_options(populate_existing=True).options(
-            selectinload(StoryModel.tags),
-            selectinload(StoryModel.articles).selectinload(StoryArticleModel.article),
-        ))
+        story = self.db.scalar(
+            select(StoryModel)
+            .where(StoryModel.id == story_id)
+            .execution_options(populate_existing=True)
+            .options(
+                selectinload(StoryModel.tags),
+                selectinload(StoryModel.articles).selectinload(
+                    StoryArticleModel.article
+                ),
+            )
+        )
 
         if story is None:
             return None
 
         result = StoryDetails(**asdict(self._to_domain(story)))
-        result.tags = [StoryTagDetails(Tag(link.tag.id, link.tag.name), link.relevance_score)
-                       for link in sorted(story.tags, key=lambda link: str(link.tag_id))]
-        result.articles = [StoryArticleDetails(ArticleRepository._to_domain(link.article),
-                           link.similarity_score, link.is_primary, link.added_at)
-                           for link in sorted(story.articles,
-                               key=lambda link: (not link.is_primary, link.added_at, str(link.article_id)))]
+        result.tags = [
+            StoryTagDetails(Tag(link.tag.id, link.tag.name), link.relevance_score)
+            for link in sorted(story.tags, key=lambda link: str(link.tag_id))
+        ]
+        result.articles = [
+            StoryArticleDetails(
+                ArticleRepository._to_domain(link.article),
+                link.similarity_score,
+                link.is_primary,
+                link.added_at,
+            )
+            for link in sorted(
+                story.articles,
+                key=lambda link: (
+                    not link.is_primary,
+                    link.added_at,
+                    str(link.article_id),
+                ),
+            )
+        ]
         result.articles_count = len(result.articles)
         return result
 
@@ -96,38 +134,57 @@ class StoryRepository(StoryRepositoryPort):
         self,
         *,
         status: StoryStatus | None = None,
-        tag_id: uuid.UUID | None = None,
+        tag_ids: list[uuid.UUID] | None = None,
         search_terms: list[str] | None = None,
         limit: int = 20,
         offset: int = 0,
+        hide_seen_by: uuid.UUID | None = None,
+        seen_before: datetime | None = None,
     ) -> list[Story]:
-        count = (select(func.count()).select_from(StoryArticleModel)
-                 .where(StoryArticleModel.story_id == StoryModel.id)
-                 .correlate(StoryModel).scalar_subquery())
+        count = (
+            select(func.count())
+            .select_from(StoryArticleModel)
+            .where(StoryArticleModel.story_id == StoryModel.id)
+            .correlate(StoryModel)
+            .scalar_subquery()
+        )
         stmt = select(StoryModel, count.label("articles_count"))
 
         if status is not None:
             stmt = stmt.where(StoryModel.status == status)
 
-        if tag_id is not None:
-            stmt = (
-                stmt
-                .join(StoryTagModel)
-                .where(StoryTagModel.tag_id == tag_id)
+        if tag_ids:
+            # Stories with any of the tags. A subquery instead of a join, so a
+            # story with several of them is still listed once.
+            tagged = select(StoryTagModel.story_id).where(
+                StoryTagModel.tag_id.in_(tag_ids)
             )
+            stmt = stmt.where(StoryModel.id.in_(tagged))
 
+        # Search looks at the title only: every word must appear in it. Combined
+        # with tag_ids above, it searches only the stories with those tags.
         for term in search_terms or []:
             pattern = f"%{self._escape_like(term)}%"
-            stmt = stmt.where(
-                or_(
-                    StoryModel.title.ilike(pattern, escape="\\"),
-                    StoryModel.summary.ilike(pattern, escape="\\"),
+            stmt = stmt.where(StoryModel.title.ilike(pattern, escape="\\"))
+
+        if hide_seen_by is not None:
+            # Seen since its last update; uses the (story_id, occurred_at) index.
+            seen = (
+                select(EngagementEventModel.id)
+                .where(
+                    EngagementEventModel.story_id == StoryModel.id,
+                    EngagementEventModel.user_id == hide_seen_by,
+                    EngagementEventModel.event_type == STORY_SEEN,
+                    EngagementEventModel.occurred_at >= StoryModel.last_updated_at,
                 )
+                .correlate(StoryModel)
             )
+            if seen_before is not None:
+                seen = seen.where(EngagementEventModel.occurred_at < seen_before)
+            stmt = stmt.where(~exists(seen))
 
         stmt = (
-            stmt
-            .order_by(StoryModel.last_updated_at.desc(), StoryModel.id)
+            stmt.order_by(StoryModel.last_updated_at.desc(), StoryModel.id)
             .limit(limit)
             .offset(offset)
         )
@@ -138,6 +195,88 @@ class StoryRepository(StoryRepositoryPort):
             item.articles_count = articles_count
             results.append(item)
         return results
+
+    def to_cards(self, stories: list[Story]) -> list[StoryCard]:
+        if not stories:
+            return []
+        story_ids = [story.id for story in stories]
+
+        tags: dict[uuid.UUID, list[StoryTagDetails]] = {
+            story_id: [] for story_id in story_ids
+        }
+        tag_links = self.db.scalars(
+            select(StoryTagModel).where(StoryTagModel.story_id.in_(story_ids))
+        ).unique()
+        for link in tag_links:
+            tags[link.story_id].append(
+                StoryTagDetails(Tag(link.tag.id, link.tag.name), link.relevance_score)
+            )
+        for story_tags in tags.values():
+            # Most relevant first; tags without a score last, then by name for a stable order.
+            story_tags.sort(
+                key=lambda item: (
+                    item.relevance_score is None,
+                    -(item.relevance_score or 0),
+                    item.tag.name,
+                )
+            )
+
+        counts = dict(
+            self.db.execute(
+                select(StoryArticleModel.story_id, func.count())
+                .where(StoryArticleModel.story_id.in_(story_ids))
+                .group_by(StoryArticleModel.story_id)
+            ).all()
+        )
+
+        # The lead article per story: the primary one, else the first linked
+        # (the same order GET /stories/{id}/articles uses).
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=StoryArticleModel.story_id,
+                order_by=(
+                    StoryArticleModel.is_primary.desc(),
+                    StoryArticleModel.added_at,
+                    StoryArticleModel.article_id,
+                ),
+            )
+            .label("rank")
+        )
+        ranked = (
+            select(StoryArticleModel.story_id, StoryArticleModel.article_id, rank)
+            .where(StoryArticleModel.story_id.in_(story_ids))
+            .subquery()
+        )
+        lead_links = self.db.scalars(
+            select(StoryArticleModel)
+            .join(
+                ranked,
+                (StoryArticleModel.story_id == ranked.c.story_id)
+                & (StoryArticleModel.article_id == ranked.c.article_id),
+            )
+            .where(ranked.c.rank == 1)
+        ).unique()
+        leads = {
+            link.story_id: ArticleRepository._to_domain(link.article)
+            for link in lead_links
+        }
+
+        return [
+            StoryCard(
+                # Only the base Story fields, so a StoryDetails passed in works too.
+                **{
+                    **{
+                        name.name: getattr(story, name.name)
+                        for name in dataclass_fields(Story)
+                    },
+                    "articles_count": counts.get(story.id, 0),
+                },
+                tags=tags[story.id],
+                lead_article=leads.get(story.id),
+            )
+            for story in stories
+        ]
 
     def add(self, **fields: Any) -> Story:
         story_model = StoryModel(**fields)
@@ -160,30 +299,79 @@ class StoryRepository(StoryRepositoryPort):
 
         return self._to_domain(story_model)
 
+    def list_summary_candidate_ids(
+        self, *, limit: int, excluded_ids: set[uuid.UUID]
+    ) -> list[uuid.UUID]:
+        links = select(StoryArticleModel.article_id).where(
+            StoryArticleModel.story_id == StoryModel.id
+        )
+        missing_body = links.join(
+            ArticleModel, StoryArticleModel.article_id == ArticleModel.id
+        ).where(~func.coalesce(ArticleModel.content, "").regexp_match(r"[^[:space:]]"))
+        stmt = (
+            select(StoryModel.id)
+            .where(
+                StoryModel.status == StoryStatus.published,
+                ~func.coalesce(StoryModel.summary, "").regexp_match(r"[^[:space:]]"),
+                func.coalesce(StoryModel.title, "").regexp_match(r"[^[:space:]]"),
+                exists(links),
+                ~exists(missing_body),
+                StoryModel.id.not_in(sorted(excluded_ids)),
+            )
+            .order_by(StoryModel.first_published_at.asc().nulls_last(), StoryModel.id)
+            .limit(limit)
+        )
+        return list(self.db.scalars(stmt))
+
+    def get_for_summary_publication(self, story_id: uuid.UUID) -> StoryDetails | None:
+        if self.db.get_bind().dialect.name != "postgresql":
+            raise RuntimeError("Summary publication requires PostgreSQL")
+
+        # This lock protects Story fields. Independent Article and link edits
+        # can still race with the evidence check.
+        locked_id = self.db.scalar(
+            select(StoryModel.id)
+            .where(StoryModel.id == story_id)
+            .with_for_update(nowait=True)
+        )
+        return self.get(locked_id) if locked_id is not None else None
+
     # ---- story_tags ----
 
     def _lock_story_for_tags(
-        self, story_id: uuid.UUID,
+        self,
+        story_id: uuid.UUID,
     ) -> Row[tuple[uuid.UUID, str, str | None, str | None]] | None:
         return self.db.execute(
-            select(StoryModel.id, StoryModel.title, StoryModel.summary, StoryModel.context)
+            select(
+                StoryModel.id, StoryModel.title, StoryModel.summary, StoryModel.context
+            )
             .where(StoryModel.id == story_id)
             .with_for_update()
         ).one_or_none()
 
     def add_genre_tags_if_current(
-        self, snapshot: Story, tags: dict[uuid.UUID, Decimal | None],
+        self,
+        snapshot: Story,
+        tags: dict[uuid.UUID, Decimal | None],
     ) -> GenreTagWrite:
         story = self._lock_story_for_tags(snapshot.id)
         if story is None:
             return "missing"
         if (story.title, story.summary, story.context) != (
-            snapshot.title, snapshot.summary, snapshot.context
+            snapshot.title,
+            snapshot.summary,
+            snapshot.context,
         ):
             return "changed"
-        if self.db.scalar(
-            select(StoryTagModel.tag_id).where(StoryTagModel.story_id == story.id).limit(1)
-        ) is not None:
+        if (
+            self.db.scalar(
+                select(StoryTagModel.tag_id)
+                .where(StoryTagModel.story_id == story.id)
+                .limit(1)
+            )
+            is not None
+        ):
             return "already_tagged"
 
         self.db.add_all(
@@ -200,15 +388,10 @@ class StoryRepository(StoryRepositoryPort):
     ) -> None:
         # Serialize manual replacement with automatic insertion on PostgreSQL.
         self._lock_story_for_tags(story.id)
-        stmt = select(StoryTagModel).where(
-            StoryTagModel.story_id == story.id
-        )
+        stmt = select(StoryTagModel).where(StoryTagModel.story_id == story.id)
 
         current_links = list(self.db.scalars(stmt))
-        current = {
-            link.tag_id: link
-            for link in current_links
-        }
+        current = {link.tag_id: link for link in current_links}
 
         for tag_id, link in current.items():
             if tag_id not in tags:
@@ -230,21 +413,40 @@ class StoryRepository(StoryRepositoryPort):
 
     # ---- story_articles ----
 
-    def list_articles(self, story_id: uuid.UUID, *, limit: int, offset: int) -> StoryArticlesPage:
+    def list_articles(
+        self, story_id: uuid.UUID, *, limit: int, offset: int
+    ) -> StoryArticlesPage:
         predicate = StoryArticleModel.story_id == story_id
-        count = self.db.scalar(select(func.count()).select_from(StoryArticleModel).where(predicate))
+        count = self.db.scalar(
+            select(func.count()).select_from(StoryArticleModel).where(predicate)
+        )
         links = self.db.scalars(
-            select(StoryArticleModel).where(predicate)
+            select(StoryArticleModel)
+            .where(predicate)
             .options(selectinload(StoryArticleModel.article))
-            .order_by(StoryArticleModel.is_primary.desc(), StoryArticleModel.added_at,
-                      StoryArticleModel.article_id)
-            .limit(limit).offset(offset)
+            .order_by(
+                StoryArticleModel.is_primary.desc(),
+                StoryArticleModel.added_at,
+                StoryArticleModel.article_id,
+            )
+            .limit(limit)
+            .offset(offset)
         ).all()
-        return StoryArticlesPage(story_id, count, limit, offset, [
-            StoryArticleDetails(ArticleRepository._to_domain(link.article), link.similarity_score,
-                                link.is_primary, link.added_at)
-            for link in links
-        ])
+        return StoryArticlesPage(
+            story_id,
+            count,
+            limit,
+            offset,
+            [
+                StoryArticleDetails(
+                    ArticleRepository._to_domain(link.article),
+                    link.similarity_score,
+                    link.is_primary,
+                    link.added_at,
+                )
+                for link in links
+            ],
+        )
 
     def get_article_link(
         self,
@@ -334,6 +536,7 @@ class StoryRepository(StoryRepositoryPort):
             summary=row.summary,
             context=row.context,
             updated_at=row.updated_at,
+            description=row.description,
         )
 
     def get_translation(
@@ -348,6 +551,23 @@ class StoryRepository(StoryRepositoryPort):
 
         return self._translation_to_domain(row)
 
+    def get_translations(
+        self,
+        story_ids: list[uuid.UUID],
+        language: str,
+    ) -> dict[uuid.UUID, StoryTranslation]:
+        if not story_ids:
+            return {}
+
+        rows = self.db.scalars(
+            select(StoryTranslationModel).where(
+                StoryTranslationModel.story_id.in_(story_ids),
+                StoryTranslationModel.language == language,
+            )
+        )
+
+        return {row.story_id: self._translation_to_domain(row) for row in rows}
+
     def save_translation(
         self,
         story_id: uuid.UUID,
@@ -356,10 +576,16 @@ class StoryRepository(StoryRepositoryPort):
         title: str | None,
         summary: str | None,
         context: str | None,
+        description: str | None = None,
     ) -> StoryTranslation:
-        fields = {"title": title, "summary": summary, "context": context}
+        fields = {
+            "title": title,
+            "summary": summary,
+            "context": context,
+            "description": description,
+        }
 
-        # Upsert: two users opening the same untranslated story at the same
+        # Upsert: two users translating the same story at the same
         # time would otherwise both insert and the second one would hit the
         # primary key. onupdate doesn't run for ON CONFLICT, so updated_at is
         # set here explicitly.
@@ -370,7 +596,10 @@ class StoryRepository(StoryRepositoryPort):
             updated_at=func.now(),
         )
         stmt = stmt.on_conflict_do_update(
-            index_elements=[StoryTranslationModel.story_id, StoryTranslationModel.language],
+            index_elements=[
+                StoryTranslationModel.story_id,
+                StoryTranslationModel.language,
+            ],
             set_={**fields, "updated_at": func.now()},
         ).returning(StoryTranslationModel)
 

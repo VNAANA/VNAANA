@@ -4,7 +4,8 @@ Storage layout (live Supabase schema, migration 83fdcb1cc3fc):
 - tag scores live in user_tags.score / computed_at. A row is either a declared
   interest (is_declared = true) or a tag the algorithm scored (is_declared = false).
 - users.affinity_updated_at records when the user was last scored.
-- reactions live in story_reactions.
+- likes and dislikes are engagement events (like / dislike / reaction_removed);
+  story_reactions is no longer read.
 
 This class only stores and fetches. Weights, decay and ranking are decided in
 Backend/Logic/Algorithm.
@@ -14,20 +15,35 @@ import uuid
 from collections import defaultdict
 from datetime import datetime
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from Backend.Dal.models import (
     EngagementEvent as EngagementEventModel,
+)
+from Backend.Dal.models import (
     Story as StoryModel,
+)
+from Backend.Dal.models import (
     StoryReaction as StoryReactionModel,
+)
+from Backend.Dal.models import (
     StoryStatus,
+)
+from Backend.Dal.models import (
     StoryTag as StoryTagModel,
+)
+from Backend.Dal.models import (
     User as UserModel,
+)
+from Backend.Dal.models import (
     UserTag as UserTagModel,
 )
-from Backend.Dal.repositories.engagement_event_repository import EngagementEventRepository
+from Backend.Dal.repositories.engagement_event_repository import (
+    EngagementEventRepository,
+)
 from Backend.Dal.repositories.story_repository import StoryRepository
+from Backend.Logic.Algorithm.reactions import REACTION_EVENTS
 from Backend.Logic.Algorithm.shared_types import StoryTags, TagScores
 from Backend.Logic.domain.declared_tag import DeclaredTag
 from Backend.Logic.domain.engagement_event import EngagementEvent
@@ -58,7 +74,9 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
 
         return list(self.db.scalars(stmt))
 
-    def list_events_since(self, user_id: uuid.UUID, since: datetime) -> list[EngagementEvent]:
+    def list_events_since(
+        self, user_id: uuid.UUID, since: datetime
+    ) -> list[EngagementEvent]:
         # Uses the (user_id, occurred_at) index from Hanh's migration.
         stmt = select(EngagementEventModel).where(
             EngagementEventModel.user_id == user_id,
@@ -66,9 +84,14 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
         )
 
         # Same mapping as the events endpoint, so there is only one to maintain.
-        return [EngagementEventRepository._to_domain(event) for event in self.db.scalars(stmt)]
+        return [
+            EngagementEventRepository._to_domain(event)
+            for event in self.db.scalars(stmt)
+        ]
 
-    def list_reactions_since(self, user_id: uuid.UUID, since: datetime) -> list[StoryReaction]:
+    def list_reactions_since(
+        self, user_id: uuid.UUID, since: datetime
+    ) -> list[StoryReaction]:
         stmt = select(StoryReactionModel).where(
             StoryReactionModel.user_id == user_id,
             StoryReactionModel.updated_at >= since,
@@ -89,10 +112,14 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
 
     # ---- hourly job: saving the result -----------------------------------------
 
-    def replace_tag_scores(self, user_id: uuid.UUID, scores: TagScores, computed_at: datetime) -> None:
+    def replace_tag_scores(
+        self, user_id: uuid.UUID, scores: TagScores, computed_at: datetime
+    ) -> None:
         rows = {
             row.tag_id: row
-            for row in self.db.scalars(select(UserTagModel).where(UserTagModel.user_id == user_id))
+            for row in self.db.scalars(
+                select(UserTagModel).where(UserTagModel.user_id == user_id)
+            )
         }
 
         for tag_id, row in rows.items():
@@ -132,7 +159,10 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
         self._clear_scores(UserTagModel.user_id.in_(no_consent))
         self.db.execute(
             update(UserModel)
-            .where(UserModel.analytics_consent.is_(False), UserModel.affinity_updated_at.is_not(None))
+            .where(
+                UserModel.analytics_consent.is_(False),
+                UserModel.affinity_updated_at.is_not(None),
+            )
             .values(affinity_updated_at=None)
         )
         self.db.flush()
@@ -140,7 +170,9 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
     def _clear_scores(self, which_users) -> None:
         """Drop score-only rows; keep declared interests but wipe their score."""
         self.db.execute(
-            delete(UserTagModel).where(which_users, UserTagModel.is_declared.is_(False)),
+            delete(UserTagModel).where(
+                which_users, UserTagModel.is_declared.is_(False)
+            ),
             execution_options={"synchronize_session": "fetch"},
         )
         self.db.execute(
@@ -185,7 +217,17 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
     # ---- consent withdrawn (design doc D3) ---------------------------------------
 
     def delete_algorithm_data(self, user_id: uuid.UUID) -> None:
-        self.db.execute(delete(StoryReactionModel).where(StoryReactionModel.user_id == user_id))
+        self.db.execute(
+            delete(StoryReactionModel).where(StoryReactionModel.user_id == user_id)
+        )
+        # Likes and dislikes are stored as engagement events
+        # (Logic/Algorithm/reactions.py), so those go too.
+        self.db.execute(
+            delete(EngagementEventModel).where(
+                EngagementEventModel.user_id == user_id,
+                EngagementEventModel.event_type.in_(REACTION_EVENTS),
+            )
+        )
         self._clear_scores(UserTagModel.user_id == user_id)
 
         user = self.db.get(UserModel, user_id)
@@ -213,6 +255,26 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
         )
 
         return [StoryRepository._to_domain(story) for story in self.db.scalars(stmt)]
+
+    def list_last_event_per_story(
+        self, user_id: uuid.UUID, since: datetime, before: datetime
+    ) -> dict[uuid.UUID, datetime]:
+        # Uses the same (user_id, occurred_at) index as list_events_since.
+        stmt = (
+            select(
+                EngagementEventModel.story_id,
+                func.max(EngagementEventModel.occurred_at),
+            )
+            .where(
+                EngagementEventModel.user_id == user_id,
+                EngagementEventModel.story_id.is_not(None),
+                EngagementEventModel.occurred_at >= since,
+                EngagementEventModel.occurred_at < before,
+            )
+            .group_by(EngagementEventModel.story_id)
+        )
+
+        return {story_id: last for story_id, last in self.db.execute(stmt)}
 
     # ---- both ----------------------------------------------------------------------
 

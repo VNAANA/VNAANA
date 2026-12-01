@@ -24,6 +24,13 @@ from Backend.Logic.domain.story_reaction import Reaction, StoryReaction
 # ---- weights (design doc D1, D8) ---------------------------------------------
 # Source of truth for weights. The event_weights table only lists which
 # event types are allowed; its weight column is not read by the algorithm.
+#
+# Likes and dislikes are engagement events too, but they are not in
+# EVENT_WEIGHTS: only a story's latest one counts (Algorithm/reactions.py),
+# with REACTION_WEIGHTS, so tapping like twice is not two likes.
+#
+# story_seen is missing on purpose: a card being on screen says nothing about
+# interest. It only takes the story out of "For you" (Algorithm/checked_off.py).
 
 EVENT_WEIGHTS: dict[str, float] = {
     "share": 5,
@@ -49,7 +56,10 @@ class Signal:
 
 # ---- step 1: convert -----------------------------------------------------------
 
-def signals_from_events(events: list[EngagementEvent], story_tags: StoryTags) -> list[Signal]:
+
+def signals_from_events(
+    events: list[EngagementEvent], story_tags: StoryTags
+) -> list[Signal]:
     signals = []
 
     for event in events:
@@ -65,7 +75,9 @@ def signals_from_events(events: list[EngagementEvent], story_tags: StoryTags) ->
     return signals
 
 
-def signals_from_reactions(reactions: list[StoryReaction], story_tags: StoryTags) -> list[Signal]:
+def signals_from_reactions(
+    reactions: list[StoryReaction], story_tags: StoryTags
+) -> list[Signal]:
     signals = []
 
     for reaction in reactions:
@@ -75,7 +87,9 @@ def signals_from_reactions(reactions: list[StoryReaction], story_tags: StoryTags
             continue
 
         signals.append(
-            Signal(tuple(tag_ids), REACTION_WEIGHTS[reaction.reaction], reaction.updated_at)
+            Signal(
+                tuple(tag_ids), REACTION_WEIGHTS[reaction.reaction], reaction.updated_at
+            )
         )
 
     return signals
@@ -89,6 +103,7 @@ def signals_from_declared_tags(declared_tags: list[DeclaredTag]) -> list[Signal]
 
 
 # ---- step 2: add up --------------------------------------------------------------
+
 
 def tag_scores(signals: list[Signal], now: datetime) -> TagScores:
     """Every signal gives its full weight to every tag it touches (design doc D6)."""
@@ -104,6 +119,7 @@ def tag_scores(signals: list[Signal], now: datetime) -> TagScores:
 
 
 # ---- both steps for one user -------------------------------------------------------
+
 
 def score_user(
     events: list[EngagementEvent],

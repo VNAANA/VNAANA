@@ -1,5 +1,5 @@
-from Backend.database import SessionLocal
 from Backend.Dal.repositories.article_repository import ArticleRepository
+from Backend.database import SessionLocal
 from Backend.Logic.article_scraping_service import ArticleScrapingService
 
 
@@ -9,9 +9,7 @@ def main():
     try:
         article_repository = ArticleRepository(db)
 
-        scraping_service = ArticleScrapingService(
-            article_repository
-        )
+        scraping_service = ArticleScrapingService(article_repository)
 
         results = scraping_service.scrape_pending_articles(limit=100)
 

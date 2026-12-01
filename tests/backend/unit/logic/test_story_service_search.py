@@ -1,6 +1,7 @@
 """The search rules in StoryService: when q counts as a search and which
 words get passed on to the repository."""
 
+from datetime import datetime, timezone
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -83,11 +84,11 @@ def test_wildcard_characters_are_passed_on_as_typed(service, stories):
 
 
 def test_search_is_combined_with_the_other_filters(service, stories):
-    tag_id = uuid4()
+    tag_ids = [uuid4(), uuid4()]
 
     service.list_stories(
         status=StoryStatus.published,
-        tag_id=tag_id,
+        tag_ids=tag_ids,
         q="flood",
         limit=5,
         offset=10,
@@ -95,8 +96,20 @@ def test_search_is_combined_with_the_other_filters(service, stories):
 
     stories.list.assert_called_once_with(
         status=StoryStatus.published,
-        tag_id=tag_id,
+        tag_ids=tag_ids,
         search_terms=["flood"],
         limit=5,
         offset=10,
+        hide_seen_by=None,
+        seen_before=None,
     )
+
+
+def test_hiding_seen_stories_is_passed_on(service, stories):
+    user_id = uuid4()
+    before = datetime(2026, 11, 30, 10, tzinfo=timezone.utc)
+
+    service.list_stories(hide_seen_by=user_id, seen_before=before)
+
+    assert stories.list.call_args.kwargs["hide_seen_by"] == user_id
+    assert stories.list.call_args.kwargs["seen_before"] == before

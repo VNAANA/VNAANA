@@ -79,7 +79,8 @@
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--part-pad-top, 26px) var(--part-pad-x, 20px) var(--part-pad-bottom, 20px);
+  padding: var(--part-pad-top, 26px) var(--part-pad-x, 20px)
+    var(--part-pad-bottom, 20px);
   background: var(--surface-2);
   color: var(--ink);
 }
@@ -252,12 +253,24 @@
   font-weight: 700;
 }
 
-.perspectives {
+/* The story's other articles: a count with an icon, then one link per article */
+.coverage .subhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.coverage .subhead svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.coverageList {
   display: grid;
   gap: 6px;
 }
 
-.perspective {
+.coverageLink {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -271,23 +284,49 @@
   text-decoration: none;
 }
 
-.perspective:hover {
+.coverageLink:hover {
   border-color: var(--line-strong);
 }
 
-.perspective > svg {
+.coverageLink:hover .coverageTitle {
+  text-decoration: underline;
+}
+
+.coverageLink > svg {
   flex: none;
   color: var(--accent);
 }
 
-.perspectivePublisher {
+.coveragePublisher {
   display: block;
   font-size: 14px;
   font-weight: 700;
 }
 
-.perspectiveAngle {
-  display: block;
+/* At most two lines, so a long headline doesn't push the chat far down */
+.coverageTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--text-meta);
+  color: var(--body);
+}
+
+.coverageNote {
   font-size: var(--text-meta);
   color: var(--muted);
+}
+
+.coverageRetry {
+  min-height: var(--tap);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }

@@ -28,3 +28,7 @@ class InvalidSearchError(DomainError):
 
 class TranslationUnavailableError(DomainError):
     pass
+
+
+class TranslationQuotaExceededError(TranslationUnavailableError):
+    """The translation API key ran out of quota. A backup key may still work."""

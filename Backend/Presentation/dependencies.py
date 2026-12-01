@@ -6,14 +6,13 @@ application services with their repository dependencies.
 Routers only depend on services.
 """
 
-from functools import partial
+from functools import lru_cache, partial
 from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy.orm import Session
 
-from Backend.database import get_db
-
+from Backend.config import get_settings
 from Backend.Dal.repositories.algorithm_repository import (
     AlgorithmRepository as DalAlgorithmRepository,
 )
@@ -35,18 +34,19 @@ from Backend.Dal.repositories.tag_repository import (
 from Backend.Dal.repositories.user_repository import (
     UserRepository as DalUserRepository,
 )
-
-from Backend.Logic.algorithm_service import AlgorithmService
+from Backend.database import get_db
 from Backend.Logic.ai_service import AIService
+from Backend.Logic.algorithm_service import AlgorithmService
 from Backend.Logic.article_service import ArticleService
+from Backend.Logic.fallback_translator import FallbackTranslator
 from Backend.Logic.fontys_client import FontysClient
 from Backend.Logic.google_translate_client import GoogleTranslateClient
+from Backend.Logic.groq_translator import GroqTranslator
 from Backend.Logic.ollama_client import OllamaClient
+from Backend.Logic.ports.translator import Translator
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
-from Backend.config import get_settings
-
 
 # ---------------------------------------------------------------------------
 # Database
@@ -74,7 +74,10 @@ def get_ai_service() -> AIService:
         model=settings.ollama_model,
         timeout_seconds=settings.ollama_timeout_seconds,
     )
-    return AIService(client.generate, generate_story=partial(client.generate, require_full_context=True))
+    return AIService(
+        client.generate,
+        generate_story=partial(client.generate, require_full_context=True),
+    )
 
 
 AIServiceDep = Annotated[AIService, Depends(get_ai_service)]
@@ -83,6 +86,7 @@ AIServiceDep = Annotated[AIService, Depends(get_ai_service)]
 # ---------------------------------------------------------------------------
 # Article
 # ---------------------------------------------------------------------------
+
 
 def get_article_service(
     db: DbSession,
@@ -103,17 +107,55 @@ ArticleServiceDep = Annotated[
 # Story
 # ---------------------------------------------------------------------------
 
-def get_translator() -> GoogleTranslateClient:
+
+@lru_cache
+def _build_translator() -> Translator:
+    """One shared translator for the whole app, so it remembers between
+    requests that Google is out of quota.
+
+    Google is the main translator and Groq the backup. Whichever has no key
+    is left out; with neither, Google's "not configured" error is kept.
+    """
     settings = get_settings()
-    return GoogleTranslateClient(
-        api_key=settings.google_translate_api_key,
-        timeout_seconds=settings.google_translate_timeout_seconds,
+    translators: list[tuple[str, Translator]] = []
+
+    if (settings.google_translate_api_key or "").strip():
+        translators.append(
+            (
+                "google",
+                GoogleTranslateClient(
+                    api_key=settings.google_translate_api_key,
+                    timeout_seconds=settings.google_translate_timeout_seconds,
+                ),
+            )
+        )
+
+    groq_key = (
+        settings.groq_api_key.get_secret_value().strip()
+        if settings.groq_api_key
+        else ""
     )
+    if groq_key:
+        translators.append(("groq", GroqTranslator(api_key=groq_key)))
+
+    if not translators:
+        return GoogleTranslateClient(api_key=None)
+    if len(translators) == 1:
+        return translators[0][1]
+
+    return FallbackTranslator(
+        translators,
+        cooldown_seconds=settings.translate_backup_cooldown_seconds,
+    )
+
+
+def get_translator() -> Translator:
+    return _build_translator()
 
 
 def get_story_service(
     db: DbSession,
-    translator: Annotated[GoogleTranslateClient, Depends(get_translator)],
+    translator: Annotated[Translator, Depends(get_translator)],
 ) -> StoryService:
     return StoryService(
         stories=DalStoryRepository(db),
@@ -133,6 +175,7 @@ StoryServiceDep = Annotated[
 # Tag
 # ---------------------------------------------------------------------------
 
+
 def get_tag_service(
     db: DbSession,
 ) -> TagService:
@@ -148,6 +191,7 @@ TagServiceDep = Annotated[
 # ---------------------------------------------------------------------------
 # User
 # ---------------------------------------------------------------------------
+
 
 def get_user_service(
     db: DbSession,
@@ -171,6 +215,7 @@ UserServiceDep = Annotated[
 # ---------------------------------------------------------------------------
 # Algorithm ("For you")
 # ---------------------------------------------------------------------------
+
 
 def get_algorithm_service(
     db: DbSession,

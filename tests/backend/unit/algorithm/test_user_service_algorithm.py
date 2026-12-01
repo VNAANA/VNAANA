@@ -5,7 +5,13 @@ import pytest
 
 from Backend.Logic.domain.story_reaction import Reaction
 from Backend.Logic.exceptions import ConsentRequiredError, NotFoundError
-from tests.backend.unit.algorithm.builders import make_story, make_user, new_id
+from tests.backend.unit.algorithm.builders import (
+    make_event,
+    make_reaction,
+    make_story,
+    make_user,
+    new_id,
+)
 
 
 def add_user(repo, users, *, consent=True):
@@ -81,3 +87,73 @@ def test_other_consent_changes_delete_nothing(repo, users, user_service, start, 
     user_service.set_consent(user.id, new)
 
     assert repo.data_deleted_for == []
+
+
+# ---- listing reactions (so the app can show them again) -----------------------------
+# The app stores likes and dislikes as engagement events, so the list is worked
+# out from those (Algorithm/reactions.py), not from story_reactions.
+
+def test_list_reactions_returns_the_users_current_reactions(repo, users, user_service):
+    user = add_user(repo, users)
+    liked = repo.add_story(make_story(), [])
+    disliked = repo.add_story(make_story(), [])
+    repo.events += [
+        make_event(user.id, liked.id, "like"),
+        make_event(user.id, disliked.id, "dislike"),
+    ]
+
+    reactions = {r.story_id: r.reaction for r in user_service.list_reactions(user.id)}
+
+    assert reactions == {liked.id: Reaction.like, disliked.id: Reaction.dislike}
+
+
+def test_list_reactions_shows_the_latest_tap(repo, users, user_service):
+    user = add_user(repo, users)
+    story = repo.add_story(make_story(), [])
+    repo.events += [
+        make_event(user.id, story.id, "like", happened_days_ago=2),
+        make_event(user.id, story.id, "dislike", happened_days_ago=1),
+    ]
+
+    assert [r.reaction for r in user_service.list_reactions(user.id)] == [Reaction.dislike]
+
+
+def test_list_reactions_leaves_out_an_undone_reaction(repo, users, user_service):
+    user = add_user(repo, users)
+    story = repo.add_story(make_story(), [])
+    repo.events += [
+        make_event(user.id, story.id, "like", happened_days_ago=1),
+        make_event(user.id, story.id, "reaction_removed"),
+    ]
+
+    assert user_service.list_reactions(user.id) == []
+
+
+def test_list_reactions_includes_old_ones(repo, users, user_service):
+    # The algorithm only counts the last 30 days, but a like from long ago is still a like.
+    user = add_user(repo, users)
+    story = repo.add_story(make_story(), [])
+    repo.events.append(make_event(user.id, story.id, "like", happened_days_ago=2000))
+
+    assert [r.story_id for r in user_service.list_reactions(user.id)] == [story.id]
+
+
+def test_list_reactions_ignores_the_story_reactions_table(repo, users, user_service):
+    user = add_user(repo, users)
+    story = repo.add_story(make_story(), [])
+    repo.reactions[(user.id, story.id)] = make_reaction(user.id, story.id, Reaction.like)
+
+    assert user_service.list_reactions(user.id) == []
+
+
+def test_list_reactions_shows_only_this_users(repo, users, user_service):
+    user, other = add_user(repo, users), add_user(repo, users)
+    story = repo.add_story(make_story(), [])
+    repo.events.append(make_event(other.id, story.id, "like"))
+
+    assert user_service.list_reactions(user.id) == []
+
+
+def test_list_reactions_for_an_unknown_user_is_not_found(user_service):
+    with pytest.raises(NotFoundError):
+        user_service.list_reactions(new_id())

@@ -3,16 +3,19 @@ import type { Carousel } from '../../hooks/useCarousel'
 import type { NovaChat } from '../../hooks/useNovaChat'
 import type { Article } from '../../types'
 import type { PostActions } from './usePostActions'
+import type { PostTranslation } from './usePostTranslation'
 
 /*
  * Everything the pieces of a post need: the article, the shared carousel state,
- * the reaction handlers and the Ask Nova conversation. FeedPost provides it;
- * the pieces read it with usePost().
+ * the reaction handlers, Translate and the Ask Nova conversation. FeedPost
+ * provides it; the pieces read it with usePost().
  */
 export type PostContextValue = {
+  /** The post as shown: the translated version once Translate has finished. */
   article: Article
   carousel: Carousel
   actions: PostActions
+  translation: PostTranslation
   chat: NovaChat
   /** Goes up by one each time an Ask Nova button asks for the chat input to be focused. */
   composerFocusRequest: number
@@ -31,14 +34,14 @@ export function usePost() {
 }
 
 /* The part names are in the post strings (t.post.parts). */
-export type PartKey = 'whatHappened' | 'why' | 'fullArticle' | 'readMore'
+export type PartKey = 'whatHappened' | 'why' | 'context' | 'readMore'
 
 /*
- * The parts of an article's carousel, in order. "Full article" only appears when
- * the article text has been scraped. "Read more" (with the Ask Nova chat) is always last.
+ * The parts of a post's carousel, in order. "Context" only appears when the
+ * story has context text. "Read more" (with the Ask Nova chat) is always last.
  */
 export function getParts(article: Article): PartKey[] {
-  return article.content?.length
-    ? ['whatHappened', 'why', 'fullArticle', 'readMore']
+  return article.context?.length
+    ? ['whatHappened', 'why', 'context', 'readMore']
     : ['whatHappened', 'why', 'readMore']
 }

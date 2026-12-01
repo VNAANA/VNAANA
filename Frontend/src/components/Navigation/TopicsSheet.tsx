@@ -5,9 +5,6 @@ import { TopicLinks } from './TopicLinks'
 import styles from './Navigation.module.css'
 
 type Props = {
-  /** Shows "Edit": customising topics is only for signed-in users. */
-  canEdit: boolean
-  onEdit: () => void
   onClose: () => void
 }
 
@@ -15,7 +12,7 @@ type Props = {
  * The mobile Topics tab: the sidebar's topic list in a sheet that slides up from the bottom.
  * A native modal <dialog> keeps focus inside and closes on Escape; tapping the dimmed area closes it too.
  */
-export function TopicsSheet({ canEdit, onEdit, onClose }: Props) {
+export function TopicsSheet({ onClose }: Props) {
   const { t } = useStrings()
   const dialogRef = useRef<HTMLDialogElement>(null)
 
@@ -44,18 +41,12 @@ export function TopicsSheet({ canEdit, onEdit, onClose }: Props) {
           <h2 id="topics-sheet-heading" className={styles.sheetTitle}>
             {t.nav.topics}
           </h2>
-          {canEdit && (
-            <button
-              type="button"
-              className={styles.editLink}
-              aria-label={t.nav.editTopics}
-              aria-haspopup="dialog"
-              onClick={onEdit}
-            >
-              {t.nav.edit}
-            </button>
-          )}
-          <button type="button" className={styles.sheetClose} aria-label={t.nav.closeTopics} onClick={onClose}>
+          <button
+            type="button"
+            className={styles.sheetClose}
+            aria-label={t.nav.closeTopics}
+            onClick={onClose}
+          >
             <X size={20} aria-hidden="true" />
           </button>
         </div>

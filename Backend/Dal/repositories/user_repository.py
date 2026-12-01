@@ -2,10 +2,13 @@ import uuid
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from Backend.Dal.models import (
     User as UserModel,
+)
+from Backend.Dal.models import (
     UserTag,
 )
 from Backend.Dal.models.base import utcnow
@@ -13,7 +16,7 @@ from Backend.Logic.domain.user import User
 from Backend.Logic.ports.user_repository import (
     UserRepository as UserRepositoryPort,
 )
-from sqlalchemy.dialects.postgresql import insert
+
 
 class UserRepository(UserRepositoryPort):
     def __init__(self, db: Session):
@@ -31,6 +34,7 @@ class UserRepository(UserRepositoryPort):
             auth_subject=user.auth_subject,
             affinity_updated_at=user.affinity_updated_at,
             onboarding_completed=user.onboarding_completed,
+            is_admin=user.is_admin,
         )
 
     def get(self, user_id: uuid.UUID) -> User | None:
@@ -42,10 +46,12 @@ class UserRepository(UserRepositoryPort):
         return self._to_domain(user)
 
     def get_by_identity(self, auth_provider: str, auth_subject: str) -> User | None:
-        user = self.db.scalar(select(UserModel).where(
-            UserModel.auth_provider == auth_provider,
-            UserModel.auth_subject == auth_subject,
-        ))
+        user = self.db.scalar(
+            select(UserModel).where(
+                UserModel.auth_provider == auth_provider,
+                UserModel.auth_subject == auth_subject,
+            )
+        )
         return self._to_domain(user) if user is not None else None
 
     def add(self, **fields: Any) -> User:
@@ -96,7 +102,9 @@ class UserRepository(UserRepositoryPort):
         # Edit declared interests while preserving stored affinity data.
         current = {
             row.tag_id: row
-            for row in self.db.scalars(select(UserTag).where(UserTag.user_id == user.id))
+            for row in self.db.scalars(
+                select(UserTag).where(UserTag.user_id == user.id)
+            )
         }
         for tag_id, row in current.items():
             declared = tag_id in wanted

@@ -111,7 +111,9 @@
   margin-left: auto;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 2px var(--ink), 0 0 0 3px rgba(255, 255, 255, 0.25);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 0 3px rgba(255, 255, 255, 0.25);
 }
 
 .sidebar > * {
@@ -206,9 +208,13 @@
   font-weight: 500;
 }
 
-.likedMark {
-  flex: none;
-  color: var(--foryou-ink);
+.topicsError {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 6px;
+  font-size: var(--text-meta);
+  color: var(--muted);
 }
 
 /* Bottom of the sidebar: "Log in", or the signed-in user's profile */
