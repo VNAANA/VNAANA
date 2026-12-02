@@ -103,6 +103,30 @@ jobs:
             - name: Install k6
               uses: grafana/setup-k6-action@v1
 
+            - name: Warm up Azure API
+              env:
+                  API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+              run: |
+                  set -euo pipefail
+
+                  echo "Warming up Azure API..."
+
+                  for attempt in $(seq 1 12); do
+                    if curl --silent --show-error --fail \
+                      --max-time 15 \
+                      "${API_BASE_URL%/}/docs" \
+                      -o /dev/null; then
+                      echo "Azure API is ready."
+                      exit 0
+                    fi
+
+                    echo "API not ready yet (attempt $attempt/12). Retrying in 10 seconds..."
+                    sleep 10
+                  done
+
+                  echo "Azure API did not become ready."
+                  exit 1
+
             - name: Authenticate and run load test
               env:
                   K6_TEST_EMAIL: ${{ secrets.K6_TEST_EMAIL }}
