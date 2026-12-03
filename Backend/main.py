@@ -37,7 +37,10 @@ add_rate_limiting(app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "https://vna-frontend-g7dveugsbbc3fhd7.belgiumcentral-01.azurewebsites.net",
+    ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
     allow_headers=["Authorization", "Content-Type"],
