@@ -311,9 +311,10 @@ jobs:
                     --name vna-frontend \
                     --resource-group rb-vna-dev \
                     --src-path frontend.zip \
-                    --type zip
+                    --type zip \
+                    --track-status false
 
             - name: Show deployed application
               run: |
                   echo "Frontend deployed successfully."
-                  echo "URL: https://vna-frontend.azurewebsites.net"
+                  echo "URL: https://vna-frontend-g7dveugsbbc3fhd7.belgiumcentral-01.azurewebsites.net"
