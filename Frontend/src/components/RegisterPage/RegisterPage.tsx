@@ -13,12 +13,7 @@ import type { Language } from '../../utils/language'
 import { rememberRegisteredEmail } from '../../utils/registration'
 import { registerWithPassword } from '../../utils/accountAuth'
 
-type Field =
-  | 'firstName'
-  | 'lastName'
-  | 'email'
-  | 'password'
-  | 'confirmPassword'
+type Field = 'firstName' | 'lastName' | 'email' | 'password' | 'confirmPassword'
 type Errors = Partial<Record<Field, RegisterError>>
 /* Personalisation consent isn't asked here: onboarding asks every new user, the same as Google sign-ups. */
 type Form = Record<Field, string>
