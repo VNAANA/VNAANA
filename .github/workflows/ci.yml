@@ -247,3 +247,73 @@ jobs:
                         --image "$IMAGE"
 
                       echo "Both Azure resources updated successfully."
+
+    deploy-frontend:
+        name: Build and deploy frontend to Azure App Service
+        runs-on: ubuntu-latest
+        needs: [backend-integration-tests, code-quality]
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+        permissions:
+            contents: read
+            id-token: write
+
+        steps:
+            - name: Check out repository
+              uses: actions/checkout@v4
+
+            - name: Set up pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  version: 9.10.0
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '24'
+                  cache: pnpm
+                  cache-dependency-path: Frontend/pnpm-lock.yaml
+
+            - name: Install frontend dependencies
+              working-directory: Frontend
+              run: pnpm install --frozen-lockfile
+
+            - name: Build frontend
+              working-directory: Frontend
+              env:
+                  VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+                  VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+                  VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+              run: pnpm build
+
+            - name: Package frontend
+              run: |
+                  cd Frontend/dist
+                  zip -r "$GITHUB_WORKSPACE/frontend.zip" .
+
+            - name: Log in to Azure using OIDC
+              uses: azure/login@v2
+              with:
+                  client-id: ${{ vars.AZURE_CLIENT_ID }}
+                  tenant-id: ${{ vars.AZURE_TENANT_ID }}
+                  subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+            - name: Configure App Service startup command
+              run: |
+                  az webapp config set \
+                    --name vna-frontend \
+                    --resource-group rb-vna-dev \
+                    --startup-file "pm2 serve /home/site/wwwroot 8080 --no-daemon --spa"
+
+            - name: Deploy frontend to Azure
+              run: |
+                  az webapp deploy \
+                    --name vna-frontend \
+                    --resource-group rb-vna-dev \
+                    --src-path frontend.zip \
+                    --type zip
+
+            - name: Show deployed application
+              run: |
+                  echo "Frontend deployed successfully."
+                  echo "URL: https://vna-frontend.azurewebsites.net"
