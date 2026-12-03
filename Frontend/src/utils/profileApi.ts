@@ -112,7 +112,11 @@ export async function saveConsent(
   token?: string,
 ): Promise<Profile> {
   return parseProfile(
-    await put(`/users/${userId}/consent`, { analytics_consent: consent }, token),
+    await put(
+      `/users/${userId}/consent`,
+      { analytics_consent: consent },
+      token,
+    ),
   )
 }
 
