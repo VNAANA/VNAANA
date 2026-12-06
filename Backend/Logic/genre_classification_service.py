@@ -107,11 +107,9 @@ class GenreClassificationService:
             device=device,
         )
 
-    def classify(
-        self, *, title: str, summary: str | None, context: str | None
-    ) -> list[GenrePrediction]:
+    def classify(self, *, title: str, context: str | None) -> list[GenrePrediction]:
         text = "\n\n".join(
-            part.strip() for part in (title, summary, context) if part and part.strip()
+            part.strip() for part in (title, context) if part and part.strip()
         )
         if not text:
             raise ValueError("At least one non-blank Story text field is required")

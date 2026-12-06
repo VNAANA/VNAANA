@@ -88,7 +88,6 @@ def run(
                         model_title = story.title.removeprefix(prefix)
                         predictions = classifier.classify(
                             title=model_title,
-                            summary=story.summary,
                             context=story.context,
                         )
                         resolved = adapter.to_story_tags(predictions)
