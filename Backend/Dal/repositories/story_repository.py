@@ -341,11 +341,9 @@ class StoryRepository(StoryRepositoryPort):
     def _lock_story_for_tags(
         self,
         story_id: uuid.UUID,
-    ) -> Row[tuple[uuid.UUID, str, str | None, str | None]] | None:
+    ) -> Row[tuple[uuid.UUID, str, str | None]] | None:
         return self.db.execute(
-            select(
-                StoryModel.id, StoryModel.title, StoryModel.summary, StoryModel.context
-            )
+            select(StoryModel.id, StoryModel.title, StoryModel.context)
             .where(StoryModel.id == story_id)
             .with_for_update()
         ).one_or_none()
@@ -358,11 +356,7 @@ class StoryRepository(StoryRepositoryPort):
         story = self._lock_story_for_tags(snapshot.id)
         if story is None:
             return "missing"
-        if (story.title, story.summary, story.context) != (
-            snapshot.title,
-            snapshot.summary,
-            snapshot.context,
-        ):
+        if (story.title, story.context) != (snapshot.title, snapshot.context):
             return "changed"
         if (
             self.db.scalar(

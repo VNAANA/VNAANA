@@ -2,7 +2,7 @@
 
 We use a fine-tuned Dutch RobBERT V2 model to predict genres for news Stories in VNAANA.
 
-The classifier takes a Story's **title, optional summary and context** and returns up to three genres with scores. It selects genres with scores of at least **0.60**.
+The classifier takes a Story's **title and context**, or just the title when context is missing. It uses up to 256 tokens and returns up to three genres with sigmoid scores of at least **0.60**.
 
 ### Current status
 
@@ -88,7 +88,7 @@ The main files are:
 
 `classify_grouped_stories()` in `jobs/classify_grouped_stories.py` accepts explicit IDs of already committed Stories and loads the finalized RobBERT V2 model once per batch. It processes only untagged Stories and skips empty predictions or Story inputs that changed during inference. It saves Tag IDs and relevance scores in `story_tags` through the existing services and repositories.
 
-`run_news_pipeline.py` reuses this batch after Story Grouping commits. It passes only the Stories touched by that grouping run. Predictions are saved only when a Story is still untagged and its title, summary and context are unchanged. A failure for one Story does not stop classification of the other Stories or completion of the news pipeline.
+`run_news_pipeline.py` reuses this batch after Story Grouping commits. It passes only the Stories touched by that grouping run. Predictions are saved only when a Story is still untagged and its title and context are unchanged. Summary edits do not affect classification. A failure for one Story does not stop classification of the other Stories or completion of the news pipeline.
 
 The automatic step is disabled by default. It can be enabled in the target runtime with:
 

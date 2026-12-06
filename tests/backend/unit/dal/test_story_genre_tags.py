@@ -17,8 +17,9 @@ def test_genre_write_rechecks_content_and_preserves_committed_tags():
         with Session(engine) as session, session.begin():
             repo = StoryRepository(session)
             edited = repo.add(title="Old headline", context="Article")
+            context_edited = repo.add(title="Same headline", context="Old article")
             tagged = repo.add(title="Has a manual tag")
-            eligible = repo.add(title="Still current")
+            eligible = repo.add(title="Still current", summary="Original summary")
             manual, automatic = Tag(name="Politics"), Tag(name="Science")
             session.add_all([manual, automatic])
             session.flush()
@@ -27,12 +28,15 @@ def test_genre_write_rechecks_content_and_preserves_committed_tags():
         with Session(engine) as session, session.begin():
             repo = StoryRepository(session)
             repo.update(edited, title="New headline")
+            repo.update(context_edited, context="New article")
+            repo.update(eligible, summary=None)
             repo.replace_tags(tagged, {manual_id: None})
 
         predictions = {automatic_id: Decimal("0.8")}
         with Session(engine) as session, session.begin():
             repo = StoryRepository(session)
             assert repo.add_genre_tags_if_current(edited, predictions) == "changed"
+            assert repo.add_genre_tags_if_current(context_edited, predictions) == "changed"
             assert repo.add_genre_tags_if_current(tagged, predictions) == "already_tagged"
             assert repo.add_genre_tags_if_current(eligible, predictions) == "saved"
             links = {(link.story_id, link.tag_id): link.relevance_score
