@@ -8,6 +8,13 @@ GROQ_SUMMARY_OPTIONS = {
     "include_reasoning": False,
     "max_completion_tokens": 512,
 }
+GROQ_SOURCE_AWARE_MODEL = "qwen/qwen3.8-27b"
+GROQ_SOURCE_AWARE_OPTIONS = {
+    "reasoning_effort": "low",
+    "reasoning_format": "hidden",
+    "temperature": 0.2,
+    "max_completion_tokens": 2048,
+}
 
 
 class GroqRequestError(AIModelError):
@@ -17,9 +24,18 @@ class GroqRequestError(AIModelError):
 
 
 class GroqClient:
-    def __init__(self, api_key: str, timeout_seconds: int = 90):
+    def __init__(
+        self,
+        api_key: str,
+        timeout_seconds: int = 90,
+        *,
+        model: str = GROQ_SUMMARY_MODEL,
+        options: dict | None = None,
+    ):
         self.api_key = api_key
         self.timeout_seconds = timeout_seconds
+        self.model = model
+        self.options = dict(GROQ_SUMMARY_OPTIONS if options is None else options)
 
     def generate_story_summary(self, prompt: str) -> dict:
         try:
@@ -27,9 +43,9 @@ class GroqClient:
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={"Authorization": f"Bearer {self.api_key}"},
                 json={
-                    "model": GROQ_SUMMARY_MODEL,
+                    "model": self.model,
                     "messages": [{"role": "user", "content": prompt}],
-                    **GROQ_SUMMARY_OPTIONS,
+                    **self.options,
                 },
                 timeout=self.timeout_seconds,
             )

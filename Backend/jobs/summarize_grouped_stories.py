@@ -17,6 +17,8 @@ from Backend.Dal.repositories.tag_repository import TagRepository
 from Backend.Logic.domain.story import StoryDetails
 from Backend.Logic.exceptions import NotFoundError
 from Backend.Logic.groq_client import (
+    GROQ_SOURCE_AWARE_MODEL,
+    GROQ_SOURCE_AWARE_OPTIONS,
     GROQ_SUMMARY_MODEL,
     GROQ_SUMMARY_OPTIONS,
     GroqClient,
@@ -24,6 +26,7 @@ from Backend.Logic.groq_client import (
 from Backend.Logic.ollama_client import STORY_SUMMARY_OPTIONS, OllamaClient
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.story_summarization_service import (
+    SOURCE_AWARE_PROMPT_VERSION,
     StorySummarizationService,
     build_story_summary_prompt,
     story_summary_sources,
@@ -122,32 +125,65 @@ def _reconcile_saves(repository, uncertain, excluded):
         print(f"{story_id}: previous save reconciled ({outcome})")
 
 
-def _exclude_unchanged_input_limits(repository, latest, service, excluded):
+def _service_for_story(
+    story: StoryDetails,
+    service: StorySummarizationService,
+    multi_article: StorySummarizationService | None,
+) -> StorySummarizationService:
+    if multi_article is not None and len(story.articles) > 1:
+        return multi_article
+    return service
+
+
+def _same_limits(record: dict, service: StorySummarizationService) -> bool:
+    return (
+        record.get("provider") == service.provider
+        and record.get("model") == service.model
+        and all(
+            record["settings"].get(key) == service.settings.get(key)
+            for key in ("num_ctx", "token_budget", "max_completion_tokens")
+        )
+    )
+
+
+def _exclude_unchanged_input_limits(
+    repository, latest, service, excluded, multi_article
+):
+    services = (service, multi_article) if multi_article is not None else (service,)
     for story_id, record in latest.items():
         if (
-            story_id not in excluded
-            and record.get("reason")
-            in {"model_context_limit", "estimated_groq_token_limit"}
-            and record.get("provider") == service.provider
-            and record.get("model") == service.model
-            and isinstance(record.get("settings"), dict)
-            and all(
-                record["settings"].get(key) == service.settings.get(key)
-                for key in ("num_ctx", "token_budget", "max_completion_tokens")
-            )
+            story_id in excluded
+            or record.get("reason")
+            not in {"model_context_limit", "estimated_groq_token_limit"}
+            or not isinstance(record.get("settings"), dict)
         ):
-            story = repository.get(story_id)
-            if isinstance(story, StoryDetails):
-                _, sources = story_summary_sources(story)
-                prompt = build_story_summary_prompt(story.title, sources)
-                if hashlib.sha256(prompt.encode("utf-8")).hexdigest() == record.get(
-                    "input_sha256"
-                ):
-                    excluded.add(story_id)
+            continue
+        previous = next(
+            (option for option in services if _same_limits(record, option)), None
+        )
+        if previous is None:
+            continue
+        story = repository.get(story_id)
+        if not isinstance(story, StoryDetails):
+            continue
+        if _service_for_story(story, service, multi_article) is not previous:
+            continue
+        _, sources = story_summary_sources(story)
+        prompt = build_story_summary_prompt(
+            story.title, sources, source_aware=previous.source_aware
+        )
+        if hashlib.sha256(prompt.encode("utf-8")).hexdigest() == record.get(
+            "input_sha256"
+        ):
+            excluded.add(story_id)
 
 
 def select_backfill_ids(
-    limit: int, session_factory, service: StorySummarizationService
+    limit: int,
+    session_factory,
+    service: StorySummarizationService,
+    *,
+    multi_article: StorySummarizationService | None = None,
 ) -> list[UUID]:
     latest = {}
     uncertain = []
@@ -169,7 +205,9 @@ def select_backfill_ids(
             open_read_only(db)
             repository = StoryRepository(db)
             _reconcile_saves(repository, uncertain, excluded)
-            _exclude_unchanged_input_limits(repository, latest, service, excluded)
+            _exclude_unchanged_input_limits(
+                repository, latest, service, excluded, multi_article
+            )
 
             selected = repository.list_summary_candidate_ids(
                 limit=limit, excluded_ids=excluded | latest.keys()
@@ -183,22 +221,32 @@ def select_backfill_ids(
             db.rollback()
 
 
-def build_service(settings: Settings, provider: str) -> StorySummarizationService:
+def build_service(
+    settings: Settings, provider: str, *, source_aware: bool = False
+) -> StorySummarizationService:
     if provider == "groq":
         key = settings.groq_api_key
         if key is None or not key.get_secret_value().strip():
             raise ValueError("GROQ_API_KEY is required for Groq Story Summarization")
-        client = GroqClient(key.get_secret_value().strip())
+        model, options = (
+            (GROQ_SOURCE_AWARE_MODEL, GROQ_SOURCE_AWARE_OPTIONS)
+            if source_aware
+            else (GROQ_SUMMARY_MODEL, GROQ_SUMMARY_OPTIONS)
+        )
+        client = GroqClient(
+            key.get_secret_value().strip(), model=model, options=options
+        )
         return StorySummarizationService(
             client.generate_story_summary,
             provider,
-            GROQ_SUMMARY_MODEL,
+            client.model,
             {
-                **GROQ_SUMMARY_OPTIONS,
+                **client.options,
                 "token_budget": settings.story_summary_groq_token_budget,
                 "timeout_seconds": client.timeout_seconds,
                 "attempt_limit": 1,
             },
+            source_aware=source_aware,
         )
     if provider != "ollama":
         raise ValueError("Unknown Story Summarization provider")
@@ -218,6 +266,15 @@ def build_service(settings: Settings, provider: str) -> StorySummarizationServic
     )
 
 
+def build_services(
+    settings: Settings, provider: str
+) -> tuple[StorySummarizationService, StorySummarizationService | None]:
+    stable = build_service(settings, provider)
+    if provider == "groq" and settings.story_summary_groq_profile == "source_aware":
+        return stable, build_service(settings, provider, source_aware=True)
+    return stable, None
+
+
 def summarize_stories(
     story_ids: list[UUID],
     service: StorySummarizationService,
@@ -225,12 +282,13 @@ def summarize_stories(
     *,
     save: bool = False,
     backfill: bool = False,
+    multi_article: StorySummarizationService | None = None,
 ) -> int:
     RESULTS.mkdir(parents=True, exist_ok=True)
     failures = 0
     consecutive_provider_errors = 0
     for story_id in dict.fromkeys(story_ids):
-        record = _generate_candidate(story_id, service, session_factory)
+        record = _generate_candidate(story_id, service, session_factory, multi_article)
         consecutive_provider_errors, stop_reason = _provider_progress(
             record, consecutive_provider_errors
         )
@@ -243,7 +301,7 @@ def summarize_stories(
     return failures
 
 
-def _generate_candidate(story_id, service, session_factory):
+def _generate_candidate(story_id, service, session_factory, multi_article):
     try:
         story = read_story(story_id, session_factory)
     except NotFoundError:
@@ -252,7 +310,7 @@ def _generate_candidate(story_id, service, session_factory):
         return {"status": "failed", "reason": "database_read_failed"}
     if story.summary and story.summary.strip():
         return {"status": "skipped", "reason": "already_summarized"}
-    return service.candidate(story)
+    return _service_for_story(story, service, multi_article).candidate(story)
 
 
 def _provider_progress(record, consecutive_errors):
@@ -297,9 +355,9 @@ def _record_story_result(story_id, record, service, session_factory, *, save, ba
         story_id=str(story_id),
         created_at_utc=stamp.isoformat(),
         provider=service.provider,
-        model=service.model,
-        settings=service.settings,
     )
+    record.setdefault("model", service.model)
+    record.setdefault("settings", service.settings)
     if backfill:
         record["backfill"] = True
     path = RESULTS / f"{stamp:%Y%m%dT%H%M%S%fZ}_{story_id}_{service.provider}.json"
@@ -361,8 +419,12 @@ def save_summary(story_id: UUID, record: dict, session_factory) -> str:
             stories = StoryService(
                 StoryRepository(db), ArticleRepository(db), TagRepository(db)
             )
+            source_aware = record.get("prompt_version") == SOURCE_AWARE_PROMPT_VERSION
             outcome = stories.save_generated_summary(
-                story_id, record["summary"], record["input_sha256"]
+                story_id,
+                record["summary"],
+                record["input_sha256"],
+                source_aware=source_aware,
             )
     except (SQLAlchemyError, RuntimeError):
         return "failed"
@@ -391,7 +453,7 @@ def main() -> int:
     settings = get_settings()
     try:
         provider = args.provider or settings.story_summary_provider
-        service = build_service(settings, provider)
+        service, multi_article = build_services(settings, provider)
     except ValueError as exc:
         parser.error(str(exc))
 
@@ -400,7 +462,9 @@ def main() -> int:
     story_ids = args.story_ids
     if args.backfill is not None:
         try:
-            story_ids = select_backfill_ids(args.backfill, SessionLocal, service)
+            story_ids = select_backfill_ids(
+                args.backfill, SessionLocal, service, multi_article=multi_article
+            )
         except (
             OSError,
             ValueError,
@@ -421,6 +485,7 @@ def main() -> int:
                 SessionLocal,
                 save=args.save,
                 backfill=args.backfill is not None,
+                multi_article=multi_article,
             )
         )
     )

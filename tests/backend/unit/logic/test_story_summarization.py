@@ -389,8 +389,12 @@ def test_provider_settings_and_sanitized_groq_failure(monkeypatch):
     )
     monkeypatch.setattr("Backend.Logic.groq_client.httpx.post", post)
     settings = Settings(_env_file=None, groq_api_key="fake-key")
-    story = published_story(linked_article(1))
-    result = job.build_service(settings, "groq").candidate(story)
+    stable, alternative = job.build_services(settings, "groq")
+    assert settings.story_summary_groq_profile == "stable"
+    assert alternative is None
+    story = published_story(linked_article(1), linked_article(2))
+    result = stable.candidate(story)
+    assert result["prompt_version"] == "multiple_articles_v1"
     assert result["reason"] == "provider_error"
     assert result["error"] == "Groq request failed (HTTP 429)"
     assert post.call_count == 1
@@ -422,6 +426,116 @@ def test_provider_settings_and_sanitized_groq_failure(monkeypatch):
     assert payload["options"] == {"temperature": 0, "num_ctx": 32768}
     assert payload["truncate"] is False and payload["shift"] is False
     assert "format" not in payload
+
+
+def test_source_aware_summary(monkeypatch):
+    post = Mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {"content": "Eerste alinea.\n\nTweede alinea."},
+                        "finish_reason": "stop",
+                    }
+                ]
+            },
+            request=httpx.Request("POST", "https://api.groq.com"),
+        )
+    )
+    monkeypatch.setattr("Backend.Logic.groq_client.httpx.post", post)
+    settings = Settings(
+        _env_file=None,
+        groq_api_key="fake-key",
+        story_summary_groq_profile="source_aware",
+    )
+    stable, source_aware = job.build_services(settings, "groq")
+    assert source_aware is not None
+    story = published_story(linked_article(1), linked_article(2))
+    monkeypatch.setattr(job, "read_story", lambda *_: story)
+    result = job._generate_candidate(story.id, stable, Mock(), source_aware)
+    _, sources = story_summary_sources(story)
+    prompt = build_story_summary_prompt(story.title, sources, source_aware=True)
+    assert post.call_args.kwargs["json"] == {
+        "model": "qwen/qwen3.8-27b",
+        "messages": [{"role": "user", "content": prompt}],
+        "reasoning_effort": "low",
+        "reasoning_format": "hidden",
+        "temperature": 0.2,
+        "max_completion_tokens": 2048,
+    }
+    assert result["settings"]["max_completion_tokens"] == 2048
+    assert result["prompt_version"] == "multiple_articles_v5"
+    assert result["summary"] == "Eerste alinea.\n\nTweede alinea."
+    assert result["input_sha256"] == hashlib.sha256(prompt.encode()).hexdigest()
+
+    settings.story_summary_groq_token_budget = result["estimated_input_tokens"] + 2047
+    _, bounded = job.build_services(settings, "groq")
+    post.reset_mock()
+    assert bounded.candidate(story)["reason"] == "estimated_groq_token_limit"
+    post.assert_not_called()
+
+    story_id = story.id
+    single_article = published_story(linked_article(1))
+    monkeypatch.setattr(job, "read_story", lambda *_: single_article)
+    single_result = job._generate_candidate(story_id, stable, Mock(), source_aware)
+    assert single_result["prompt_version"] == "single_article_v1"
+    assert post.call_args.kwargs["json"]["model"] == "openai/gpt-oss-120b"
+    assert post.call_args.kwargs["json"]["max_completion_tokens"] == 512
+
+    repo = Mock()
+    repo.get_for_summary_publication.return_value = story
+    publication = StoryService(repo, Mock(), Mock())
+    assert (
+        publication.save_generated_summary(
+            story.id, result["summary"], result["input_sha256"]
+        )
+        == "stale"
+    )
+    monkeypatch.setattr(job, "StoryService", lambda *_: publication)
+    assert job.save_summary(story.id, result, MagicMock()) == "saved"
+    repo.update.reset_mock()
+    story.articles[0].article.content = "Gewijzigde tekst."
+    assert job.save_summary(story.id, result, MagicMock()) == "stale"
+    repo.update.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("count", "profile_before", "profile_after", "retry"),
+    [
+        (2, "stable", "source_aware", True),
+        (2, "source_aware", "stable", True),
+        (2, "source_aware", "source_aware", False),
+        (1, "stable", "source_aware", False),
+    ],
+)
+def test_backfill_after_profile_change(
+    tmp_path, monkeypatch, count, profile_before, profile_after, retry
+):
+    story = published_story(*(linked_article(i) for i in range(1, count + 1)))
+    settings = Settings(
+        _env_file=None,
+        groq_api_key="fake-key",
+        story_summary_groq_profile=profile_before,
+        story_summary_groq_token_budget=1,
+    )
+    stable, alternative = job.build_services(settings, "groq")
+    before = job._service_for_story(story, stable, alternative).candidate(story)
+    assert before["reason"] == "estimated_groq_token_limit"
+    job.write_result(tmp_path / "old.json", {**before, "backfill": True})
+    monkeypatch.setattr(job, "RESULTS", tmp_path)
+    monkeypatch.setattr(job, "open_read_only", Mock())
+    repo = Mock()
+    repo.get.return_value = story
+    repo.list_summary_candidate_ids.side_effect = lambda *, limit, excluded_ids: (
+        [] if story.id in excluded_ids else [story.id]
+    )
+    monkeypatch.setattr(job, "StoryRepository", lambda _: repo)
+    settings.story_summary_groq_profile = profile_after
+    stable, alternative = job.build_services(settings, "groq")
+    assert job.select_backfill_ids(
+        1, MagicMock(), stable, multi_article=alternative
+    ) == ([story.id] if retry else [])
 
 
 def test_conflicting_group_and_oversized_input_skip_generation():
