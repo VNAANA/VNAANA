@@ -373,7 +373,12 @@ class StoryService:
         return self.get_story(story_id)
 
     def save_generated_summary(
-        self, story_id: uuid.UUID, summary: str, input_sha256: str
+        self,
+        story_id: uuid.UUID,
+        summary: str,
+        input_sha256: str,
+        *,
+        source_aware: bool = False,
     ) -> str:
         if not summary.strip() or len(summary) > MAX_SUMMARY_CHARS:
             return "invalid_summary"
@@ -386,9 +391,15 @@ class StoryService:
         if story.summary and story.summary.strip():
             return "already_summarized"
         _, sources = story_summary_sources(story)
-        if not sources or any(not source["body"].strip() for source in sources):
+        if (
+            not sources
+            or (source_aware and len(sources) < 2)
+            or any(not source["body"].strip() for source in sources)
+        ):
             return "stale"
-        prompt = build_story_summary_prompt(story.title, sources)
+        prompt = build_story_summary_prompt(
+            story.title, sources, source_aware=source_aware
+        )
         if hashlib.sha256(prompt.encode("utf-8")).hexdigest() != input_sha256:
             return "stale"
 

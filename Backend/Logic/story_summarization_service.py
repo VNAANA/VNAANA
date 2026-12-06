@@ -9,17 +9,24 @@ from Backend.Logic.story_grouping import MIN_SCORE, event_conflict
 from Backend.Logic.story_summary_prompts import (
     MULTI_ARTICLE_INSTRUCTION,
     SINGLE_ARTICLE_INSTRUCTION,
+    SOURCE_AWARE_MULTI_ARTICLE_INSTRUCTION,
 )
 
 MAX_SUMMARY_CHARS = 2500
 GROQ_CONTEXT = 131_072
 OLLAMA_OUTPUT_RESERVE = 4096
+SOURCE_AWARE_PROMPT_VERSION = "multiple_articles_v5"
 
 
-def build_story_summary_prompt(title: str, sources: list[dict]) -> str:
-    instruction = (
-        SINGLE_ARTICLE_INSTRUCTION if len(sources) == 1 else MULTI_ARTICLE_INSTRUCTION
-    )
+def build_story_summary_prompt(
+    title: str, sources: list[dict], *, source_aware: bool = False
+) -> str:
+    if len(sources) == 1:
+        instruction = SINGLE_ARTICLE_INSTRUCTION
+    elif source_aware:
+        instruction = SOURCE_AWARE_MULTI_ARTICLE_INSTRUCTION
+    else:
+        instruction = MULTI_ARTICLE_INSTRUCTION
     blocks = []
     for index, source in enumerate(sources, 1):
         blocks.append(
@@ -68,12 +75,19 @@ def story_summary_sources(story: StoryDetails) -> tuple[list, list[dict]]:
 
 class StorySummarizationService:
     def __init__(
-        self, generate: Callable[[str], dict], provider: str, model: str, settings: dict
+        self,
+        generate: Callable[[str], dict],
+        provider: str,
+        model: str,
+        settings: dict,
+        *,
+        source_aware: bool = False,
     ):
         self.generate = generate
         self.provider = provider
         self.model = model
         self.settings = settings
+        self.source_aware = source_aware
 
     def candidate(self, story: StoryDetails) -> dict:
         record = {
@@ -91,14 +105,15 @@ class StorySummarizationService:
             return dict(record, reason="missing_title_or_articles")
 
         links, sources = story_summary_sources(story)
+        multi_version = (
+            SOURCE_AWARE_PROMPT_VERSION if self.source_aware else "multiple_articles_v1"
+        )
         record.update(
             articles=[
                 {key: value for key, value in source.items() if key != "body"}
                 for source in sources
             ],
-            prompt_version=(
-                "single_article_v1" if len(links) == 1 else "multiple_articles_v1"
-            ),
+            prompt_version="single_article_v1" if len(links) == 1 else multi_version,
         )
         if any(not source["body"].strip() for source in sources):
             return dict(record, reason="missing_article_body")
@@ -115,7 +130,9 @@ class StorySummarizationService:
         ):
             record["review_flags"] = ["low_secondary_similarity"]
 
-        prompt = build_story_summary_prompt(story.title, sources)
+        prompt = build_story_summary_prompt(
+            story.title, sources, source_aware=self.source_aware
+        )
         prompt_bytes = prompt.encode("utf-8")
         size = len(prompt_bytes)
         estimate = (size + 2) // 3 + 64
@@ -123,15 +140,21 @@ class StorySummarizationService:
             input_sha256=hashlib.sha256(prompt_bytes).hexdigest(),
             estimated_input_tokens=estimate,
         )
+        reason = self._input_limit_reason(size, estimate)
+        if reason:
+            return dict(record, reason=reason)
+        return self._generate_candidate(prompt, record)
+
+    def _input_limit_reason(self, size: int, estimate: int) -> str | None:
         if self.provider == "groq":
             cap = self.settings["max_completion_tokens"]
             if size + 64 + cap > GROQ_CONTEXT:
-                return dict(record, reason="model_context_limit")
+                return "model_context_limit"
             if estimate + cap > self.settings["token_budget"]:
-                return dict(record, reason="estimated_groq_token_limit")
+                return "estimated_groq_token_limit"
         elif size + 64 + OLLAMA_OUTPUT_RESERVE > self.settings["num_ctx"]:
-            return dict(record, reason="model_context_limit")
-        return self._generate_candidate(prompt, record)
+            return "model_context_limit"
+        return None
 
     def _generate_candidate(self, prompt: str, record: dict) -> dict:
         started = time.perf_counter()
