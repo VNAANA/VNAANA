@@ -11,14 +11,14 @@ from Backend.Logic.genre_classification_service import (
 
 
 @pytest.mark.parametrize(
-    ("context", "expected_text"),
+    ("story_context", "expected_text"),
     [
         ("  Article text  ", "Headline\n\nArticle text"),
         (None, "Headline"),
         ("  ", "Headline"),
     ],
 )
-def test_classification_tokenizes_title_and_optional_context(context, expected_text):
+def test_classification_tokenizes_title_and_optional_context(story_context, expected_text):
     labels = VNAANA_GENRES[::-1]
     model_config = SimpleNamespace(
         id2label=dict(enumerate(labels)), num_labels=len(labels)
@@ -34,7 +34,7 @@ def test_classification_tokenizes_title_and_optional_context(context, expected_t
         device="cpu",
     )
 
-    predictions = service.classify(title="  Headline  ", context=context)
+    predictions = service.classify(title="  Headline  ", context=story_context)
 
     tokenizer.assert_called_once_with(
         expected_text, truncation=True, max_length=256, return_tensors="pt"
