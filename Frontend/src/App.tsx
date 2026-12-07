@@ -19,6 +19,7 @@ import { useStrings } from './hooks/useStrings'
 import { getAccount } from './utils/account'
 import { exploreFilterFromHash, isExploreHash } from './utils/explore'
 import { readStorage, writeStorage } from './utils/storage'
+import { AdminDashboard } from './components/AdminDashboard/AdminDashboard'
 import styles from './App.module.css'
 
 // Session storage: the briefing comes back in a new browser session, like a new morning notification.
@@ -67,6 +68,15 @@ export default function App() {
       ids.has(articleId) ? ids : new Set(ids).add(articleId),
     )
   }, [])
+
+  if (window.location.pathname === '/dashboard') {
+    return (
+      <AdminDashboard
+        token={auth.session?.access_token ?? null}
+        checkingSession={auth.checkingSession}
+      />
+    )
+  }
 
   // Onboarding, after login or registration, once the backend profile is loaded
   // and until it is completed: one pop-up with two slides, consent (Accept /
