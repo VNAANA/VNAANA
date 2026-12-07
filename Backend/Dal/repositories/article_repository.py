@@ -37,6 +37,7 @@ class ArticleRepository(ArticleRepositoryPort):
                 domain=provider.domain,
                 country_code=provider.country_code,
                 reliability_status=provider.reliability_status,
+                is_enabled=provider.is_enabled,
             ),
             canonical_url=article_model.canonical_url,
             img_url=article_model.img_url,

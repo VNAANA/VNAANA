@@ -17,7 +17,6 @@ from sqlalchemy import select
 from Backend.Dal.models import (
     EngagementEvent,
     Story,
-    StoryReaction,
     StoryStatus,
     StoryTag,
     Tag,
@@ -26,6 +25,9 @@ from Backend.Dal.models import (
 )
 from Backend.Dal.repositories.algorithm_repository import AlgorithmRepository
 from Backend.Logic.domain.story_reaction import Reaction
+from Backend.Logic.domain.story_reaction import StoryReaction
+from Backend.Logic.Algorithm.reactions import current_reactions, REACTION_EVENTS
+from Backend.Dal.repositories.engagement_event_repository import EngagementEventRepository
 
 NOW = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
 SINCE = NOW - timedelta(days=30)
@@ -106,7 +108,8 @@ def stored_user_tags(db, user) -> dict[uuid.UUID, UserTag]:
 def stored_reactions(db, user) -> list[StoryReaction]:
     db.commit()
     db.expire_all()
-    return list(db.scalars(select(StoryReaction).where(StoryReaction.user_id == user.id)))
+    events = db.scalars(select(EngagementEvent).where(EngagementEvent.user_id == user.id))
+    return current_reactions([EngagementEventRepository._to_domain(row) for row in events])
 
 
 def affinity_updated_at(db, user) -> datetime | None:
@@ -154,13 +157,10 @@ def test_events_come_back_with_their_fields(db, repo):
 def test_reactions_are_filtered_on_user_and_since(db, repo):
     user, other = add_user(db), add_user(db)
     new, edge, old = add_story(db), add_story(db), add_story(db)
-    db.add_all([
-        StoryReaction(user_id=user.id, story_id=new.id, reaction="like", updated_at=NOW),
-        StoryReaction(user_id=user.id, story_id=edge.id, reaction="dislike", updated_at=SINCE),
-        StoryReaction(user_id=user.id, story_id=old.id, reaction="like", updated_at=SINCE - timedelta(seconds=1)),
-        StoryReaction(user_id=other.id, story_id=new.id, reaction="like", updated_at=NOW),
-    ])
-    db.commit()
+    add_event(db, user, new, "like", NOW)
+    add_event(db, user, edge, "dislike", SINCE)
+    add_event(db, user, old, "like", SINCE - timedelta(seconds=1))
+    add_event(db, other, new, "like", NOW)
 
     reactions = {r.story_id: r.reaction for r in repo.list_reactions_since(user.id, SINCE)}
 
@@ -308,6 +308,12 @@ def test_a_new_reaction_on_the_same_story_replaces_the_old_one(db, repo):
     [row] = stored_reactions(db, user)
     assert row.reaction == "dislike"
     assert row.updated_at == later
+    events = list(db.scalars(select(EngagementEvent).where(
+        EngagementEvent.user_id == user.id,
+        EngagementEvent.event_type.in_(REACTION_EVENTS),
+    )))
+    assert len(events) == 2
+    assert {event.event_type for event in events} == {"like", "dislike"}
 
 
 def test_a_reaction_can_be_removed(db, repo):

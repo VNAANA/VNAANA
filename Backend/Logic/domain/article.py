@@ -23,6 +23,7 @@ class ArticleProvider:
     domain: str
     country_code: str | None
     reliability_status: str
+    is_enabled: bool = True
 
 
 @dataclass

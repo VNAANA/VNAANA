@@ -12,6 +12,7 @@ class ProviderRead(ORMModel):
     domain: str
     country_code: str | None
     reliability_status: str
+    is_enabled: bool = True
 
 
 class ArticleCreate(BaseModel):
