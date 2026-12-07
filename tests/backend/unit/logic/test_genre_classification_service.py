@@ -2,7 +2,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-import torch
+
+torch = pytest.importorskip(
+    "torch",
+    reason="PyTorch is an optional dependency for genre classification tests",
+)
 from Backend.Logic.genre_classification_service import (
     VNAANA_GENRES,
     GenreClassificationService,
