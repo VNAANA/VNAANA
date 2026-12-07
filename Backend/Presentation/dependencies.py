@@ -49,6 +49,9 @@ from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
 from Backend.Logic.provider_service import ProviderService
 from Backend.Logic.dashboard_service import DashboardService
+from Backend.Dal.repositories.provider_source_repository import (
+    ProviderSourceRepository as DalProviderSourceRepository,
+)
 
 # ---------------------------------------------------------------------------
 # Database
@@ -126,6 +129,7 @@ def get_provider_service(
 ) -> ProviderService:
     return ProviderService(
         repository=DalProviderRepository(db),
+        source_repository=DalProviderSourceRepository(db),
     )
 
 

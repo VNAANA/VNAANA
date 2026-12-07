@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
+import { ProviderOverview } from './components/AdminDashboard/ProviderOverview'
 import { BriefingCard } from './components/BriefingCard/BriefingCard'
 import { ExplorePage } from './components/ExplorePage/ExplorePage'
 import { FeedPost } from './components/FeedPost/FeedPost'
@@ -69,7 +70,22 @@ export default function App() {
     )
   }, [])
 
-  if (window.location.pathname === '/dashboard') {
+  const dashboardPath = window.location.pathname
+  const providerOverviewMatch = dashboardPath.match(
+    /^\/dashboard\/providers\/([^/]+)\/?$/,
+  )
+
+  if (providerOverviewMatch) {
+    return (
+      <ProviderOverview
+        token={auth.session?.access_token ?? null}
+        checkingSession={auth.checkingSession}
+        providerId={decodeURIComponent(providerOverviewMatch[1])}
+      />
+    )
+  }
+
+  if (dashboardPath === '/dashboard' || dashboardPath === '/dashboard/') {
     return (
       <AdminDashboard
         token={auth.session?.access_token ?? null}

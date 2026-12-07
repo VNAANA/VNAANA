@@ -286,9 +286,12 @@ export function AdminDashboard({ token, checkingSession }: Props) {
                   {providers.map((provider) => (
                     <tr key={provider.provider_id}>
                       <td>
-                        <span className={styles.primaryCell}>
+                        <a
+                          className={styles.providerLink}
+                          href={`/dashboard/providers/${encodeURIComponent(provider.provider_id)}`}
+                        >
                           {provider.name}
-                        </span>
+                        </a>
                         <span className={styles.secondaryCell}>
                           {provider.domain}
                         </span>

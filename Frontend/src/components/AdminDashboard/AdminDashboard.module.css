@@ -304,4 +304,17 @@
     align-items: flex-start;
     flex-direction: column;
   }
+
+  .providerLink {
+    display: block;
+    width: fit-content;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .providerLink:hover {
+    color: #2563eb;
+    text-decoration: underline;
+  }
 }

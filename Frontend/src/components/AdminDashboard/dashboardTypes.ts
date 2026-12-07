@@ -67,5 +67,32 @@ export type DashboardArticleFilters = {
   collected_from?: string
   collected_to?: string
   limit?: number
+
   offset?: number
+}
+
+export type ProviderOverviewProvider = {
+  id: string
+  name: string
+  domain: string
+  country_code: string | null
+  reliability_status: string
+  created_at: string
+  is_enabled: boolean
+}
+
+export type ProviderSource = {
+  id: string
+  provider_id: string
+  name: string
+  source_type: string
+  url: string
+  poll_interval_minutes: number
+  is_active: boolean
+  configuration: Record<string, unknown>
+}
+
+export type ProviderOverview = {
+  provider: ProviderOverviewProvider
+  sources: ProviderSource[]
 }

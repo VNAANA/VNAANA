@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
-
+from Backend.Logic.domain.provider import Provider
 from Backend.Dal.models import (
     Provider as ProviderModel,
     ProviderSource as ProviderSourceModel,
@@ -29,8 +29,23 @@ class ProviderSourceRepository(ProviderSourceRepositoryPort):
             poll_interval_minutes=source.poll_interval_minutes,
             is_active=source.is_active,
             configuration=source.configuration or {},
-            is_enabled=source.provider.is_enabled,
         )
+
+    def get_by_provider_id(
+        self,
+        provider_id: uuid.UUID,
+    ) -> list[ProviderSource]:
+        stmt = (
+            select(ProviderSourceModel)
+            .join(ProviderModel)
+            .options(selectinload(ProviderSourceModel.provider))
+            .where(ProviderSourceModel.provider_id == provider_id)
+            .order_by(ProviderSourceModel.name)
+        )
+
+        sources = self.db.scalars(stmt).all()
+
+        return [self._to_domain(source) for source in sources]
 
     async def get_active_sources(self) -> list[ProviderSource]:
         stmt = (

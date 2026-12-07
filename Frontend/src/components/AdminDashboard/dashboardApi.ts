@@ -4,6 +4,7 @@ import type {
   DashboardArticleList,
   DashboardSummary,
   ProviderDashboardStats,
+  ProviderOverview,
 } from './dashboardTypes'
 
 export class DashboardApiError extends Error {
@@ -14,6 +15,13 @@ export class DashboardApiError extends Error {
     this.name = 'DashboardApiError'
     this.status = status
   }
+}
+
+export function getProviderOverview(token: string, providerId: string) {
+  return dashboardRequest<ProviderOverview>(
+    `/admin/providers/${encodeURIComponent(providerId)}/overview`,
+    token,
+  )
 }
 
 async function dashboardRequest<T>(

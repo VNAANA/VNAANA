@@ -7,7 +7,10 @@ from fastapi import APIRouter, HTTPException, status
 from Backend.Presentation.auth import AdminUser
 from Backend.Presentation.dependencies import ProviderServiceDep
 from Backend.Presentation.schemas.articles import ProviderRead
-from Backend.Presentation.schemas.providers import ProviderStatusUpdate
+from Backend.Presentation.schemas.providers import (
+    ProviderOverviewRead,
+    ProviderStatusUpdate,
+)
 
 router = APIRouter(
     prefix="/admin/providers",
@@ -48,3 +51,24 @@ def update_provider_status(
         )
 
     return provider
+
+@router.get("/{provider_id}/overview", response_model=ProviderOverviewRead)
+def get_provider_overview(
+    provider_id: uuid.UUID,
+    _: AdminUser,
+    service: ProviderServiceDep,
+):
+    provider = service.get_provider(provider_id)
+
+    if provider is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Provider not found.",
+        )
+
+    sources = service.get_provider_sources(provider_id)
+
+    return {
+        "provider": provider,
+        "sources": sources,
+    }
