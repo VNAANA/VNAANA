@@ -48,6 +48,7 @@ from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
 from Backend.Logic.provider_service import ProviderService
+from Backend.Logic.dashboard_service import DashboardService
 
 # ---------------------------------------------------------------------------
 # Database
@@ -103,6 +104,17 @@ ArticleServiceDep = Annotated[
     Depends(get_article_service),
 ]
 
+
+def get_dashboard_service(db: DbSession) -> DashboardService:
+    return DashboardService(
+        articles=DalArticleRepository(db),
+    )
+
+
+DashboardServiceDep = Annotated[
+    DashboardService,
+    Depends(get_dashboard_service),
+]
 
 # ---------------------------------------------------------------------------
 # Provider

@@ -11,10 +11,19 @@ Layers:
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from Backend.Presentation.routers import (
+    ai,
+    articles,
+    auth,
+    dashboard,
+    login,
+    providers,
+    stories,
+    tags,
+    users,
+)
 from Backend.Presentation.error_handlers import register_error_handlers
 from Backend.Presentation.rate_limit import add_rate_limiting
-from Backend.Presentation.routers import ai, articles, auth, login, stories, tags, users
 from Backend.Presentation.routers import providers
 
 
@@ -58,3 +67,4 @@ app.include_router(stories.router)
 app.include_router(articles.router)
 app.include_router(ai.router)
 app.include_router(tags.router)
+app.include_router(dashboard.router)
