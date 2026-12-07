@@ -259,8 +259,10 @@ def test_feed_matches_the_worked_example(repo, users, algorithm_service):
     feed = algorithm_service.get_feed(user.id, now=NOW)
 
     assert feed.status == FeedStatus.available
+    # S3 is education + politics. Politics has no score, so it is left out:
+    # S3 counts as education alone, 7.3 × 0.9 freshness = 6.57.
     assert [(r.story.title, round(r.score, 3)) for r in feed.stories] == [
-        ("S1", 15.8), ("S2", 3.775), ("S3", 3.285), ("S5", 0.0), ("S4", -2.85),
+        ("S1", 15.8), ("S3", 6.57), ("S2", 3.775), ("S5", 0.0), ("S4", -2.85),
     ]
 
 
@@ -271,7 +273,7 @@ def test_feed_paging(repo, users, algorithm_service):
 
     page = algorithm_service.get_feed(user.id, limit=2, offset=1, now=NOW)
 
-    assert [r.story.title for r in page.stories] == ["S2", "S3"]
+    assert [r.story.title for r in page.stories] == ["S3", "S2"]
 
 
 def test_feed_only_contains_published_stories_from_the_last_30_days(repo, users, algorithm_service):

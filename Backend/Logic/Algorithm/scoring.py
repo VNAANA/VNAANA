@@ -118,7 +118,7 @@ def tag_scores(signals: list[Signal], now: datetime) -> TagScores:
     return dict(scores)
 
 
-# ---- both steps for one user -------------------------------------------------------
+# ---- both steps for one   user -------------------------------------------------------
 
 
 def score_user(
