@@ -47,6 +47,11 @@ from Backend.Logic.ports.translator import Translator
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
+from Backend.Logic.provider_service import ProviderService
+from Backend.Logic.dashboard_service import DashboardService
+from Backend.Dal.repositories.provider_source_repository import (
+    ProviderSourceRepository as DalProviderSourceRepository,
+)
 
 # ---------------------------------------------------------------------------
 # Database
@@ -102,6 +107,36 @@ ArticleServiceDep = Annotated[
     Depends(get_article_service),
 ]
 
+
+def get_dashboard_service(db: DbSession) -> DashboardService:
+    return DashboardService(
+        articles=DalArticleRepository(db),
+    )
+
+
+DashboardServiceDep = Annotated[
+    DashboardService,
+    Depends(get_dashboard_service),
+]
+
+# ---------------------------------------------------------------------------
+# Provider
+# ---------------------------------------------------------------------------
+
+
+def get_provider_service(
+    db: DbSession,
+) -> ProviderService:
+    return ProviderService(
+        repository=DalProviderRepository(db),
+        source_repository=DalProviderSourceRepository(db),
+    )
+
+
+ProviderServiceDep = Annotated[
+    ProviderService,
+    Depends(get_provider_service),
+]
 
 # ---------------------------------------------------------------------------
 # Story

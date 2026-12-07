@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
@@ -74,3 +76,32 @@ class ArticleRepository(ABC):
         Returns how many were deleted.
         """
         ...
+
+    @abstractmethod
+    def get_dashboard_summary(
+        self,
+        *,
+        since_7_days: datetime,
+        since_30_days: datetime,
+    ) -> dict[str, int]: ...
+
+    @abstractmethod
+    def get_provider_dashboard_stats(
+        self,
+        *,
+        since_7_days: datetime,
+        since_30_days: datetime,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    def list_dashboard_articles(
+        self,
+        *,
+        provider_id: uuid.UUID | None = None,
+        language: str | None = None,
+        scrape_status: str | None = None,
+        collected_from: datetime | None = None,
+        collected_to: datetime | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[Article], int]: ...
