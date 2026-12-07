@@ -7,7 +7,6 @@ from Backend.Logic.domain.story_reaction import Reaction
 from Backend.Logic.exceptions import ConsentRequiredError, NotFoundError
 from tests.backend.unit.algorithm.builders import (
     make_event,
-    make_reaction,
     make_story,
     make_user,
     new_id,
@@ -29,8 +28,8 @@ def test_latest_reaction_wins(repo, users, user_service):
     user_service.set_reaction(user.id, story.id, Reaction.like)
     user_service.set_reaction(user.id, story.id, Reaction.dislike)
 
-    assert len(repo.reactions) == 1
-    assert repo.reactions[(user.id, story.id)].reaction == Reaction.dislike
+    assert len(repo.events) == 2
+    assert [r.reaction for r in user_service.list_reactions(user.id)] == [Reaction.dislike]
 
 
 def test_unlike_removes_the_reaction(repo, users, user_service):
@@ -40,7 +39,7 @@ def test_unlike_removes_the_reaction(repo, users, user_service):
 
     user_service.remove_reaction(user.id, story.id)
 
-    assert repo.reactions == {}
+    assert repo.events == []
 
 
 def test_reacting_without_consent_is_refused(repo, users, user_service):
@@ -50,7 +49,7 @@ def test_reacting_without_consent_is_refused(repo, users, user_service):
     with pytest.raises(ConsentRequiredError):
         user_service.set_reaction(user.id, story.id, Reaction.like)
 
-    assert repo.reactions == {}
+    assert repo.events == []
 
 
 def test_removing_a_reaction_needs_no_consent(repo, users, user_service):
@@ -76,7 +75,7 @@ def test_withdrawing_consent_deletes_algorithm_data(repo, users, user_service):
     user_service.set_consent(user.id, False)
 
     assert repo.data_deleted_for == [user.id]
-    assert repo.reactions == {}
+    assert repo.events == []
     assert user.id not in repo.scores
 
 
@@ -137,13 +136,6 @@ def test_list_reactions_includes_old_ones(repo, users, user_service):
 
     assert [r.story_id for r in user_service.list_reactions(user.id)] == [story.id]
 
-
-def test_list_reactions_ignores_the_story_reactions_table(repo, users, user_service):
-    user = add_user(repo, users)
-    story = repo.add_story(make_story(), [])
-    repo.reactions[(user.id, story.id)] = make_reaction(user.id, story.id, Reaction.like)
-
-    assert user_service.list_reactions(user.id) == []
 
 
 def test_list_reactions_shows_only_this_users(repo, users, user_service):

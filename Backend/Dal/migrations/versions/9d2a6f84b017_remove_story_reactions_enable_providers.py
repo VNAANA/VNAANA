@@ -1,7 +1,7 @@
 """Move legacy reactions to events and add the provider enabled flag."""
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "9d2a6f84b017"
 down_revision = "54e3c4a02aa9"

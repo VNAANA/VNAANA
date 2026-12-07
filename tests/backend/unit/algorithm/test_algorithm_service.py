@@ -143,15 +143,6 @@ def test_not_interested_after_a_like_is_a_dislike(repo, users, algorithm_service
     assert repo.scores[user.id] == {HIKING: pytest.approx(-5.0)}
 
 
-def test_the_story_reactions_table_is_not_read(repo, users, algorithm_service):
-    user = add_user(repo, users)
-    story = repo.add_story(make_story(), [HIKING])
-    repo.reactions[(user.id, story.id)] = make_reaction(user.id, story.id, Reaction.like)
-
-    algorithm_service.run_scoring(now=NOW)
-
-    assert repo.scores[user.id] == {}
-
 
 def test_job_skips_and_cleans_up_users_without_consent(repo, users, algorithm_service):
     user = add_user(repo, users, consent=False)

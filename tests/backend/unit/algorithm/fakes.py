@@ -9,7 +9,7 @@ import dataclasses
 import uuid
 from datetime import datetime
 
-from Backend.Logic.Algorithm.reactions import REACTION_EVENTS
+from Backend.Logic.Algorithm.reactions import REACTION_EVENTS, current_reactions
 from Backend.Logic.Algorithm.shared_types import StoryTags, TagScores
 from Backend.Logic.domain.declared_tag import DeclaredTag
 from Backend.Logic.domain.engagement_event import EngagementEvent
@@ -24,7 +24,6 @@ class FakeAlgorithmRepository:
     def __init__(self) -> None:
         self.consent: dict[uuid.UUID, bool] = {}
         self.events: list[EngagementEvent] = []
-        self.reactions: dict[tuple[uuid.UUID, uuid.UUID], StoryReaction] = {}
         self.declared_tags: dict[uuid.UUID, list[DeclaredTag]] = {}
         self.story_tags: StoryTags = {}
         self.stories: list[Story] = []
@@ -50,7 +49,7 @@ class FakeAlgorithmRepository:
         return [e for e in self.events if e.user_id == user_id and e.occurred_at >= since]
 
     def list_reactions_since(self, user_id: uuid.UUID, since: datetime) -> list[StoryReaction]:
-        return [r for r in self.reactions.values() if r.user_id == user_id and r.updated_at >= since]
+        return current_reactions(self.list_events_since(user_id, since))
 
     def list_declared_tags(self, user_id: uuid.UUID) -> list[DeclaredTag]:
         return list(self.declared_tags.get(user_id, []))
@@ -66,17 +65,23 @@ class FakeAlgorithmRepository:
         self, user_id: uuid.UUID, story_id: uuid.UUID, reaction: Reaction, at: datetime
     ) -> StoryReaction:
         stored = StoryReaction(user_id=user_id, story_id=story_id, reaction=reaction, updated_at=at)
-        self.reactions[(user_id, story_id)] = stored
+        self.events.append(EngagementEvent(
+            id=uuid.uuid4(), user_id=user_id, story_id=story_id, session_id=uuid.uuid4(),
+            article_id=None, event_type=reaction.value, occurred_at=at, ingested_at=at,
+            active_duration_ms=None, event_metadata=None,
+        ))
         return stored
 
     def delete_reaction(self, user_id: uuid.UUID, story_id: uuid.UUID) -> None:
-        self.reactions.pop((user_id, story_id), None)
+        self.events = [
+            event for event in self.events
+            if not (event.user_id == user_id and event.story_id == story_id
+                    and event.event_type in REACTION_EVENTS)
+        ]
 
     def delete_algorithm_data(self, user_id: uuid.UUID) -> None:
         self.data_deleted_for.append(user_id)
         self.scores.pop(user_id, None)
-        for key in [k for k in self.reactions if k[0] == user_id]:
-            del self.reactions[key]
         self.events = [
             e for e in self.events
             if not (e.user_id == user_id and e.event_type in REACTION_EVENTS)
