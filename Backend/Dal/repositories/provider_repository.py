@@ -24,6 +24,7 @@ class ProviderRepository(ProviderRepositoryPort):
             country_code=provider.country_code,
             reliability_status=provider.reliability_status,
             created_at=provider.created_at,
+            is_enabled=provider.is_enabled,
         )
 
     def get(self, provider_id: uuid.UUID) -> Provider | None:
@@ -53,6 +54,24 @@ class ProviderRepository(ProviderRepositoryPort):
         provider_model = ProviderModel(**fields)
 
         self.db.add(provider_model)
+        self.db.flush()
+
+        return self._to_domain(provider_model)
+    
+    def set_enabled(
+        self,
+        provider_id: uuid.UUID,
+        is_enabled: bool,
+    ) -> Provider | None:
+        provider_model = self.db.get(ProviderModel, provider_id)
+
+        print(f"Requested provider ID: {provider_id}")
+        print(f"Found provider: {provider_model}")
+
+        if provider_model is None:
+            return None
+
+        provider_model.is_enabled = is_enabled
         self.db.flush()
 
         return self._to_domain(provider_model)

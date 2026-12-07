@@ -2,14 +2,21 @@ import uuid
 from datetime import datetime
 from typing import Any, List
 
-from sqlalchemy import case, delete, exists, func, select
+from sqlalchemy import (
+    and_,
+    case,
+    delete,
+    exists,
+    func,
+    or_,
+    select,
+)
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from Backend.Dal.models import (
     Article as ArticleModel,
-)
-from Backend.Dal.models import (
+    Provider as ProviderModel,
     StoryArticle as StoryArticleModel,
 )
 from Backend.Logic.domain.article import Article, ArticleProvider
@@ -25,6 +32,175 @@ class ArticleRepository(ArticleRepositoryPort):
         self.db = db
 
     @staticmethod
+    def _scraping_conditions():
+        content_available = and_(
+            ArticleModel.content.is_not(None),
+            func.trim(ArticleModel.content) != "",
+        )
+
+        scraping_success = and_(
+            ArticleModel.is_scraped.is_(True),
+            content_available,
+        )
+
+        scraping_failed = and_(
+            ArticleModel.is_scraped.is_(True),
+            or_(
+                ArticleModel.content.is_(None),
+                func.trim(ArticleModel.content) == "",
+            ),
+        )
+
+        scraping_pending = ArticleModel.is_scraped.is_(False)
+
+        return scraping_success, scraping_failed, scraping_pending
+    def get_dashboard_summary(
+        self,
+        *,
+        since_7_days: datetime,
+        since_30_days: datetime,
+    ) -> dict[str, int]:
+        success, failed, pending = self._scraping_conditions()
+
+        article_stats = self.db.execute(
+            select(
+                func.count(ArticleModel.id).label("total_articles"),
+                func.count(
+                    case(
+                        (ArticleModel.first_seen_at >= since_7_days, 1)
+                    )
+                ).label("articles_last_7_days"),
+                func.count(
+                    case(
+                        (ArticleModel.first_seen_at >= since_30_days, 1)
+                    )
+                ).label("articles_last_30_days"),
+                func.count(case((success, 1))).label("scraping_successful"),
+                func.count(case((failed, 1))).label("scraping_failed"),
+                func.count(case((pending, 1))).label("scraping_pending"),
+            )
+        ).one()
+
+        provider_stats = self.db.execute(
+            select(
+                func.count(ProviderModel.id).label("total_providers"),
+                func.count(
+                    case((ProviderModel.is_enabled.is_(True), 1))
+                ).label("enabled_providers"),
+                func.count(
+                    case((ProviderModel.is_enabled.is_(False), 1))
+                ).label("disabled_providers"),
+            )
+        ).one()
+
+        return {
+            **article_stats._mapping,
+            **provider_stats._mapping,
+        }
+
+    def get_provider_dashboard_stats(
+        self,
+        *,
+        since_7_days: datetime,
+        since_30_days: datetime,
+    ) -> list[dict[str, Any]]:
+        success, failed, pending = self._scraping_conditions()
+
+        stmt = (
+            select(
+                ProviderModel.id.label("provider_id"),
+                ProviderModel.name.label("name"),
+                ProviderModel.domain.label("domain"),
+                ProviderModel.is_enabled.label("is_enabled"),
+                func.count(ArticleModel.id).label("total_articles"),
+                func.count(
+                    case(
+                        (ArticleModel.first_seen_at >= since_7_days, 1)
+                    )
+                ).label("articles_last_7_days"),
+                func.count(
+                    case(
+                        (ArticleModel.first_seen_at >= since_30_days, 1)
+                    )
+                ).label("articles_last_30_days"),
+                func.count(case((success, 1))).label("scraping_successful"),
+                func.count(case((failed, 1))).label("scraping_failed"),
+                func.count(case((pending, 1))).label("scraping_pending"),
+                func.max(ArticleModel.first_seen_at).label("last_collected_at"),
+                func.max(ArticleModel.published_at).label("latest_published_at"),
+            )
+            .outerjoin(
+                ArticleModel,
+                ArticleModel.provider_id == ProviderModel.id,
+            )
+            .group_by(ProviderModel.id)
+            .order_by(ProviderModel.name)
+        )
+
+        return [
+            dict(row)
+            for row in self.db.execute(stmt).mappings().all()
+        ]
+
+    def list_dashboard_articles(
+        self,
+        *,
+        provider_id: uuid.UUID | None = None,
+        language: str | None = None,
+        scrape_status: str | None = None,
+        collected_from: datetime | None = None,
+        collected_to: datetime | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> tuple[list[Article], int]:
+
+        success, failed, pending = self._scraping_conditions()
+
+        filters = []
+
+        if provider_id is not None:
+            filters.append(ArticleModel.provider_id == provider_id)
+
+        if language is not None:
+            filters.append(ArticleModel.language == language)
+
+        if collected_from is not None:
+            filters.append(ArticleModel.first_seen_at >= collected_from)
+
+        if collected_to is not None:
+            filters.append(ArticleModel.first_seen_at <= collected_to)
+
+        if scrape_status == "successful":
+            filters.append(success)
+        elif scrape_status == "failed":
+            filters.append(failed)
+        elif scrape_status == "pending":
+            filters.append(pending)
+
+        count_stmt = (
+            select(func.count())
+            .select_from(ArticleModel)
+            .where(*filters)
+        )
+
+        total = self.db.scalar(count_stmt) or 0
+
+        stmt = (
+            select(ArticleModel)
+            .where(*filters)
+            .order_by(ArticleModel.first_seen_at.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+
+        article_models = self.db.scalars(stmt).all()
+
+        return (
+            [self._to_domain(article) for article in article_models],
+            total,
+        )
+    
+    @staticmethod
     def _to_domain(article_model: ArticleModel) -> Article:
         provider = article_model.provider
 
@@ -37,6 +213,7 @@ class ArticleRepository(ArticleRepositoryPort):
                 domain=provider.domain,
                 country_code=provider.country_code,
                 reliability_status=provider.reliability_status,
+                is_enabled=provider.is_enabled,
             ),
             canonical_url=article_model.canonical_url,
             img_url=article_model.img_url,

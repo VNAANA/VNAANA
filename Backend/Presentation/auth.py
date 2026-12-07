@@ -4,11 +4,12 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from Backend.Logic.domain.user import User
+from Backend.Presentation.dependencies import UserServiceDep
 
 from Backend.config import get_settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
-
 
 async def get_authenticated_subject(
     credentials: Annotated[
@@ -91,4 +92,25 @@ AuthenticatedSubject = Annotated[
 OptionalSubject = Annotated[
     UUID | None,
     Depends(get_optional_subject),
+]
+
+
+def get_current_admin(
+    subject: AuthenticatedSubject,
+    service: UserServiceDep,
+) -> User:
+    user = service.get_authenticated_user(subject)
+
+    if not user.is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Administrator privileges required.",
+        )
+
+    return user
+
+
+AdminUser = Annotated[
+    User,
+    Depends(get_current_admin),
 ]

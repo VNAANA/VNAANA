@@ -12,3 +12,9 @@ class ProviderRepository(Protocol):
     def list_all(self) -> list[Provider]: ...
 
     def add(self, **fields: Any) -> Provider: ...
+
+    def set_enabled(
+        self,
+        provider_id: uuid.UUID,
+        is_enabled: bool,
+    ) -> Provider | None: ...

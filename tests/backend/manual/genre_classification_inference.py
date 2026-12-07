@@ -20,14 +20,14 @@ from Backend.Logic.genre_classification_service import (
 from Backend.seed_genre_classification_stories import FIXTURES, TITLE_PREFIX, StoryFixture
 
 
-def fixture_story(fixture: StoryFixture) -> tuple[str, str | None, str | None]:
+def fixture_story(fixture: StoryFixture) -> tuple[str, str | None]:
     """Return fixture fields while removing the test-only title prefix."""
     fields = fixture.story_fields()
     title = fields["title"]
     prefix = f"{TITLE_PREFIX} "
     if title.startswith(prefix):
         title = title[len(prefix):]
-    return title, fields["summary"], fields["context"]
+    return title, fields["context"]
 
 
 def run(checkpoint: Path, labels_path: Path | None, device_name: str) -> None:
@@ -43,10 +43,9 @@ def run(checkpoint: Path, labels_path: Path | None, device_name: str) -> None:
     )
 
     for fixture in FIXTURES:
-        title, summary, context = fixture_story(fixture)
+        title, context = fixture_story(fixture)
         predictions = service.classify(
             title=title,
-            summary=summary,
             context=context,
         )
         print(f"\n{title}")

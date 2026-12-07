@@ -25,9 +25,6 @@ from Backend.Dal.models import (
     Story as StoryModel,
 )
 from Backend.Dal.models import (
-    StoryReaction as StoryReactionModel,
-)
-from Backend.Dal.models import (
     StoryStatus,
 )
 from Backend.Dal.models import (
@@ -43,7 +40,7 @@ from Backend.Dal.repositories.engagement_event_repository import (
     EngagementEventRepository,
 )
 from Backend.Dal.repositories.story_repository import StoryRepository
-from Backend.Logic.Algorithm.reactions import REACTION_EVENTS
+from Backend.Logic.Algorithm.reactions import REACTION_EVENTS, current_reactions
 from Backend.Logic.Algorithm.shared_types import StoryTags, TagScores
 from Backend.Logic.domain.declared_tag import DeclaredTag
 from Backend.Logic.domain.engagement_event import EngagementEvent
@@ -57,15 +54,6 @@ from Backend.Logic.ports.algorithm_repository import (
 class AlgorithmRepository(AlgorithmRepositoryPort):
     def __init__(self, db: Session):
         self.db = db
-
-    @staticmethod
-    def _reaction_to_domain(row: StoryReactionModel) -> StoryReaction:
-        return StoryReaction(
-            user_id=row.user_id,
-            story_id=row.story_id,
-            reaction=Reaction(row.reaction),
-            updated_at=row.updated_at,
-        )
 
     # ---- hourly job: reading a user's signals --------------------------------
 
@@ -92,12 +80,7 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
     def list_reactions_since(
         self, user_id: uuid.UUID, since: datetime
     ) -> list[StoryReaction]:
-        stmt = select(StoryReactionModel).where(
-            StoryReactionModel.user_id == user_id,
-            StoryReactionModel.updated_at >= since,
-        )
-
-        return [self._reaction_to_domain(row) for row in self.db.scalars(stmt)]
+        return current_reactions(self.list_events_since(user_id, since))
 
     def list_declared_tags(self, user_id: uuid.UUID) -> list[DeclaredTag]:
         stmt = select(UserTagModel.tag_id, UserTagModel.updated_at).where(
@@ -187,29 +170,23 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
     def set_reaction(
         self, user_id: uuid.UUID, story_id: uuid.UUID, reaction: Reaction, at: datetime
     ) -> StoryReaction:
-        row = self.db.get(StoryReactionModel, (user_id, story_id))
-
-        if row is None:
-            row = StoryReactionModel(
-                user_id=user_id,
-                story_id=story_id,
-                reaction=reaction.value,
-                updated_at=at,
-            )
-            self.db.add(row)
-        else:
-            row.reaction = reaction.value
-            row.updated_at = at
-
-        self.db.flush()
-
-        return self._reaction_to_domain(row)
+        EngagementEventRepository(self.db).add(
+            user_id=user_id,
+            story_id=story_id,
+            session_id=uuid.uuid4(),
+            event_type=reaction.value,
+            occurred_at=at,
+        )
+        return StoryReaction(
+            user_id=user_id, story_id=story_id, reaction=reaction, updated_at=at
+        )
 
     def delete_reaction(self, user_id: uuid.UUID, story_id: uuid.UUID) -> None:
         self.db.execute(
-            delete(StoryReactionModel).where(
-                StoryReactionModel.user_id == user_id,
-                StoryReactionModel.story_id == story_id,
+            delete(EngagementEventModel).where(
+                EngagementEventModel.user_id == user_id,
+                EngagementEventModel.story_id == story_id,
+                EngagementEventModel.event_type.in_(REACTION_EVENTS),
             )
         )
         self.db.flush()
@@ -217,9 +194,6 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
     # ---- consent withdrawn (design doc D3) ---------------------------------------
 
     def delete_algorithm_data(self, user_id: uuid.UUID) -> None:
-        self.db.execute(
-            delete(StoryReactionModel).where(StoryReactionModel.user_id == user_id)
-        )
         # Likes and dislikes are stored as engagement events
         # (Logic/Algorithm/reactions.py), so those go too.
         self.db.execute(

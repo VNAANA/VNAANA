@@ -8,7 +8,6 @@ from Backend.Dal.models.provider import Provider
 from Backend.Dal.models.provider_source import ProviderSource
 from Backend.Dal.models.story import Story, StoryStatus
 from Backend.Dal.models.story_article import StoryArticle
-from Backend.Dal.models.story_reaction import StoryReaction
 from Backend.Dal.models.story_tag import StoryTag
 from Backend.Dal.models.story_translation import StoryTranslation
 from Backend.Dal.models.tag import Tag
@@ -23,7 +22,6 @@ __all__ = [
     "Story",
     "StoryStatus",
     "StoryTranslation",
-    "StoryReaction",
     "StoryTag",
     "Provider",
     "ProviderSource",
@@ -31,5 +29,4 @@ __all__ = [
     "StoryArticle",
     "EngagementEvent",
     "EventWeight",
-    "StoryReaction",
 ]

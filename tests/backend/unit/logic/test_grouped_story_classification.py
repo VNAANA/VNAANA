@@ -56,21 +56,25 @@ class GroupedStoryClassificationTests(TestCase):
         self.stories.get.assert_not_called()
 
     def test_report_ids_are_ordinary_candidates_and_share_one_model(self):
-        created, updated = self.story(), self.story()
-        self.stories.get.side_effect = [created, updated]
+        created, updated, unsummarized = self.story(), self.story(), self.story()
+        created.summary = "Original summary"
+        updated.summary = "Edited summary"
+        self.stories.get.side_effect = [created, updated, unsummarized]
 
         def predict(**inputs):
             self.assertEqual(self.open_sessions, 0)
-            self.assertIsNone(inputs["summary"])
+            self.assertEqual(inputs, {"title": "A headline", "context": "Article text"})
             return [GenrePrediction("Science", 0.8)]
 
         self.model.classify.side_effect = predict
-        result = self.classify(str(created.id), updated.id, created.id)
+        result = self.classify(str(created.id), updated.id, unsummarized.id, created.id)
         self.load.assert_called_once()
-        self.assertEqual(self.model.classify.call_count, 2)
-        self.assertEqual(set(result["processed"]), {str(created.id), str(updated.id)})
+        self.assertEqual(self.model.classify.call_count, 3)
+        self.assertEqual(
+            set(result["processed"]), {str(created.id), str(updated.id), str(unsummarized.id)}
+        )
         self.stories.add_genre_tags_if_current.assert_called_with(
-            updated, {self.tag.id: Decimal("0.8")},
+            unsummarized, {self.tag.id: Decimal("0.8")},
         )
 
     def test_existing_tags_and_empty_predictions_skip_writes(self):

@@ -1,7 +1,27 @@
 # Adding AI after story grouping
 
-This is guidance for ai smmarization and tag classification to connect
-to the news pipeline.
+This guide covers the standalone Story summarisation job and AI hooks in the news pipeline.
+
+## Story summarisation job
+
+The scheduled news pipeline does not run the summarisation job. To opt in to V5
+with Qwen for multi-article Stories, set these in the job environment or
+`Backend/.env`:
+
+```dotenv
+STORY_SUMMARY_PROVIDER=groq
+STORY_SUMMARY_GROQ_PROFILE=source_aware
+```
+
+Provide `GROQ_API_KEY` through the job's secret configuration. The default
+profile, `stable`, uses GPT-OSS-120B with V1. Single-article Stories always use
+that configuration when the provider is Groq.
+
+Run `python -m Backend.jobs.summarize_grouped_stories STORY_ID` to generate a
+local candidate from the configured database. Add `--save` to publish it, or use
+`--backfill LIMIT --save` for a batch. The job skips Stories with existing
+summaries and rechecks the input before saving. Keep the local result records
+to resume a backfill.
 
 ## Where to add the AI call
 
@@ -46,7 +66,7 @@ logger.info("News pipeline completed successfully: %s articles grouped", assigne
 1. Put model configuration in `Backend/.env` and expose it through
    [`Backend/config.py`](../config.py). Do not commit credentials.
 2. Implement/reuse the AI functions in `Backend/Logic/`. Existing starting points:
-   [`ai_service.py`](../Logic/ai_service.py) for summaries and
+   [`story_summarization_service.py`](../Logic/story_summarization_service.py) for summaries and
    [`genre_classification_service.py`](../Logic/genre_classification_service.py)
    for tag classification.
 3. Call those functions from the pipeline integration point above. Load models

@@ -82,7 +82,6 @@ def _get_predictions(
     try:
         predictions = classifier.classify(
             title=snapshot.title,
-            summary=snapshot.summary,
             context=snapshot.context,
         )
     except Exception:

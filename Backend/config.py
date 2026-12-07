@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     fontys_timeout_seconds: float = 90
 
     story_summary_provider: Literal["groq", "ollama"] = "groq"
+    story_summary_groq_profile: Literal["stable", "source_aware"] = "stable"
     story_summary_groq_token_budget: PositiveInt = 8000
     groq_api_key: SecretStr | None = None
 

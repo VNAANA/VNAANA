@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import text
 
 from Backend.Dal.repositories.provider_repository import ProviderRepository
 
@@ -24,6 +25,31 @@ def test_an_added_provider_comes_back_with_its_fields(db, repo):
     assert provider.id is not None
     assert (provider.name, provider.domain, provider.country_code) == ("NOS", "nos.nl", "NL")
     assert provider.reliability_status == "verified"
+    assert provider.is_enabled is True
+
+
+def test_disabled_provider_round_trips(repo, new_session):
+    provider = add_provider(repo, is_enabled=False)
+    fresh = ProviderRepository(new_session())
+    assert fresh.get(provider.id).is_enabled is False
+    assert fresh.get_by_domain(provider.domain).is_enabled is False
+    assert fresh.list_all()[0].is_enabled is False
+
+
+def test_database_defaults_provider_to_enabled(db):
+    enabled = db.execute(text(
+        "INSERT INTO providers (id, name, domain, reliability_status) "
+        "VALUES (:id, 'Default', 'default.test', 'verified') RETURNING is_enabled"
+    ), {"id": uuid.uuid4()}).scalar_one()
+    assert enabled is True
+
+
+def test_database_rejects_null_enabled(db):
+    with pytest.raises(IntegrityError), db.begin_nested():
+        db.execute(text(
+            "INSERT INTO providers (id, name, domain, reliability_status, is_enabled) "
+            "VALUES (:id, 'Null', 'null.test', 'verified', NULL)"
+        ), {"id": uuid.uuid4()})
 
 
 def test_the_database_fills_in_created_at(db, repo):
