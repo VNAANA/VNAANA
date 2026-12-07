@@ -47,6 +47,7 @@ from Backend.Logic.ports.translator import Translator
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
+from Backend.Logic.provider_service import ProviderService
 
 # ---------------------------------------------------------------------------
 # Database
@@ -102,6 +103,24 @@ ArticleServiceDep = Annotated[
     Depends(get_article_service),
 ]
 
+
+# ---------------------------------------------------------------------------
+# Provider
+# ---------------------------------------------------------------------------
+
+
+def get_provider_service(
+    db: DbSession,
+) -> ProviderService:
+    return ProviderService(
+        repository=DalProviderRepository(db),
+    )
+
+
+ProviderServiceDep = Annotated[
+    ProviderService,
+    Depends(get_provider_service),
+]
 
 # ---------------------------------------------------------------------------
 # Story
