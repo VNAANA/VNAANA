@@ -21,6 +21,7 @@ import { getAccount } from './utils/account'
 import { exploreFilterFromHash, isExploreHash } from './utils/explore'
 import { readStorage, writeStorage } from './utils/storage'
 import { AdminDashboard } from './components/AdminDashboard/AdminDashboard'
+import { DashboardAccessGuard } from './components/AdminDashboard/DashboardAccessGuard'
 import styles from './App.module.css'
 
 // Session storage: the briefing comes back in a new browser session, like a new morning notification.
@@ -77,20 +78,30 @@ export default function App() {
 
   if (providerOverviewMatch) {
     return (
-      <ProviderOverview
+      <DashboardAccessGuard
         token={auth.session?.access_token ?? null}
         checkingSession={auth.checkingSession}
-        providerId={decodeURIComponent(providerOverviewMatch[1])}
-      />
+      >
+        <ProviderOverview
+          token={auth.session?.access_token ?? null}
+          checkingSession={auth.checkingSession}
+          providerId={decodeURIComponent(providerOverviewMatch[1])}
+        />
+      </DashboardAccessGuard>
     )
   }
 
   if (dashboardPath === '/dashboard' || dashboardPath === '/dashboard/') {
     return (
-      <AdminDashboard
+      <DashboardAccessGuard
         token={auth.session?.access_token ?? null}
         checkingSession={auth.checkingSession}
-      />
+      >
+        <AdminDashboard
+          token={auth.session?.access_token ?? null}
+          checkingSession={auth.checkingSession}
+        />
+      </DashboardAccessGuard>
     )
   }
 
