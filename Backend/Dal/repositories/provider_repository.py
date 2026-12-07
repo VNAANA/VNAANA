@@ -24,6 +24,7 @@ class ProviderRepository(ProviderRepositoryPort):
             country_code=provider.country_code,
             reliability_status=provider.reliability_status,
             created_at=provider.created_at,
+            is_enabled=provider.is_enabled,
         )
 
     def get(self, provider_id: uuid.UUID) -> Provider | None:

@@ -11,3 +11,4 @@ class Provider:
     country_code: str | None
     reliability_status: str
     created_at: datetime
+    is_enabled: bool
