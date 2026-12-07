@@ -38,8 +38,15 @@ def downgrade() -> None:
         sa.Column("user_id", sa.UUID(), nullable=False),
         sa.Column("story_id", sa.UUID(), nullable=False),
         sa.Column("reaction", sa.String(), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.CheckConstraint("reaction IN ('like', 'dislike')", name="ck_story_reactions_reaction"),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            nullable=False,
+            server_default=sa.func.now(),
+        ),
+        sa.CheckConstraint(
+            "reaction IN ('like', 'dislike')", name="ck_story_reactions_reaction"
+        ),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["story_id"], ["stories.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("user_id", "story_id"),
