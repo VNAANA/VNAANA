@@ -17,6 +17,9 @@ class ArticleService:
         self.articles = articles
         self.providers = providers
 
+    def get_response_code_distribution(self) -> list[dict[str, Any]]:
+        return self.articles.get_response_code_distribution()
+
     def list_articles(
         self,
         *,

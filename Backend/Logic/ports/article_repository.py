@@ -121,3 +121,8 @@ class ArticleRepository(ABC):
         since: datetime,
         provider_id: uuid.UUID | None = None,
     ) -> dict[str, int]: ...
+
+    @abstractmethod
+    def get_response_code_distribution(self) -> list[dict[str, Any]]:
+        """Return the number of articles grouped by HTTP response code."""
+        ...

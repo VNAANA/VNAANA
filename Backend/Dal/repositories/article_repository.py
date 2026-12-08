@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
-from typing import Any, List
 from datetime import datetime, timezone
+from typing import Any, List
+
 from sqlalchemy import (
     and_,
     case,
@@ -203,7 +203,8 @@ class ArticleRepository(ArticleRepositoryPort):
             func.count(case((accessible, 1))).label("pages_accessible"),
             func.count(case((success, 1))).label("content_retrieved"),
         ).where(
-            ArticleModel.first_seen_at >= max(
+            ArticleModel.first_seen_at
+            >= max(
                 since,
                 datetime(2026, 12, 8, tzinfo=timezone.utc),
             )
@@ -491,3 +492,15 @@ class ArticleRepository(ArticleRepositoryPort):
         )
 
         return result.rowcount
+
+    def get_response_code_distribution(self) -> List[dict[str, Any]]:
+        stmt = (
+            select(
+                ArticleModel.response_code.label("response_code"),
+                func.count(ArticleModel.id).label("article_count"),
+            )
+            .group_by(ArticleModel.response_code)
+            .order_by(ArticleModel.response_code.asc().nulls_last())
+        )
+
+        return [dict(row) for row in self.db.execute(stmt).mappings().all()]

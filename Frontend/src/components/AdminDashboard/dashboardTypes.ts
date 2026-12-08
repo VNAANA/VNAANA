@@ -55,6 +55,11 @@ export type DashboardProvider = {
   is_enabled: boolean
 }
 
+export type ResponseCodeDistribution = {
+  response_code: number | null
+  article_count: number
+}
+
 export type DashboardArticle = {
   id: string
   img_url: string | null

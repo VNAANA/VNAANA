@@ -26,6 +26,9 @@ class DashboardService:
             ),
         }
 
+    def get_response_code_distribution(self) -> list[dict[str, Any]]:
+        return self.articles.get_response_code_distribution()
+
     @staticmethod
     def _success_rate(successful: int, failed: int) -> float | None:
         completed = successful + failed
@@ -115,3 +118,7 @@ class DashboardService:
             "limit": limit,
             "offset": offset,
         }
+
+
+def get_response_code_distribution(self) -> list[dict[str, Any]]:
+    return self.articles.get_response_code_distribution()

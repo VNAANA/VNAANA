@@ -1,4 +1,3 @@
-
 import logging
 
 import requests
@@ -42,9 +41,7 @@ class ArticleScrapingService:
 
         for article in articles:
             try:
-                content, response_code = self._extract_content(
-                    article.canonical_url
-                )
+                content, response_code = self._extract_content(article.canonical_url)
 
                 self.article_repository.update(
                     article,
@@ -89,7 +86,6 @@ class ArticleScrapingService:
 
         return results
 
-    
     def _extract_content(self, url: str) -> tuple[str | None, int]:
         """
         Download a page and extract its main article text.
@@ -121,4 +117,3 @@ class ArticleScrapingService:
             content = content.strip()
 
         return content or None, response_code
-

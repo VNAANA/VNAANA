@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { DashboardAnalytics } from './DashboardAnalytics'
+import { ResponseCodeChart } from './ResponseCodeChart'
 import {
   DashboardApiError,
   getDashboardArticles,
   getDashboardSummary,
   getProviderDashboardStats,
+  getResponseCodeDistribution,
   updateProviderStatus,
 } from './dashboardApi'
 import type {
@@ -12,6 +14,7 @@ import type {
   DashboardArticleFilters,
   DashboardSummary,
   ProviderDashboardStats,
+  ResponseCodeDistribution,
 } from './dashboardTypes'
 import styles from './AdminDashboard.module.css'
 
@@ -73,6 +76,9 @@ export function AdminDashboard({ token, checkingSession }: Props) {
   const [providers, setProviders] = useState<ProviderDashboardStats[]>([])
   const [articles, setArticles] = useState<DashboardArticle[]>([])
   const [totalArticles, setTotalArticles] = useState(0)
+  const [responseCodes, setResponseCodes] = useState<
+    ResponseCodeDistribution[]
+  >([])
 
   const [filters, setFilters] = useState<DashboardArticleFilters>({
     limit: PAGE_SIZE,
@@ -92,13 +98,16 @@ export function AdminDashboard({ token, checkingSession }: Props) {
     setError(null)
 
     try {
-      const [summaryResult, providersResult] = await Promise.all([
-        getDashboardSummary(token),
-        getProviderDashboardStats(token),
-      ])
+      const [summaryResult, providersResult, responseCodesResult] =
+        await Promise.all([
+          getDashboardSummary(token),
+          getProviderDashboardStats(token),
+          getResponseCodeDistribution(token),
+        ])
 
       setSummary(summaryResult)
       setProviders(providersResult)
+      setResponseCodes(responseCodesResult)
     } catch (loadError) {
       setError(errorMessage(loadError))
     } finally {
@@ -267,6 +276,8 @@ export function AdminDashboard({ token, checkingSession }: Props) {
                   timeseries={summary.timeseries}
                   funnel={summary.funnel}
                 />
+
+                <ResponseCodeChart data={responseCodes} />
               </>
             )}
 

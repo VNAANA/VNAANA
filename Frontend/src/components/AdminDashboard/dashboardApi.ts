@@ -5,6 +5,7 @@ import type {
   DashboardSummary,
   ProviderDashboardStats,
   ProviderOverview,
+  ResponseCodeDistribution,
 } from './dashboardTypes'
 
 export class DashboardApiError extends Error {
@@ -15,6 +16,13 @@ export class DashboardApiError extends Error {
     this.name = 'DashboardApiError'
     this.status = status
   }
+}
+
+export function getResponseCodeDistribution(token: string) {
+  return dashboardRequest<ResponseCodeDistribution[]>(
+    '/admin/dashboard/response-codes',
+    token,
+  )
 }
 
 export function getProviderOverview(token: string, providerId: string) {
@@ -64,6 +72,18 @@ export function getDashboardSummary(token: string) {
 export function getProviderDashboardStats(token: string) {
   return dashboardRequest<ProviderDashboardStats[]>(
     '/admin/dashboard/providers',
+    token,
+  )
+}
+
+export function getProviderResponseCodeDistribution(
+  token: string,
+  providerId: string,
+) {
+  const params = new URLSearchParams({ provider_id: providerId })
+
+  return dashboardRequest<ResponseCodeDistribution[]>(
+    `/admin/dashboard/response-codes?${params.toString()}`,
     token,
   )
 }

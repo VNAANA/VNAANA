@@ -66,3 +66,8 @@ class DashboardArticleList(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class ResponseCodeDistribution(BaseModel):
+    response_code: int | None
+    article_count: int

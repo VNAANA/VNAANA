@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
 import { DashboardAnalytics } from './DashboardAnalytics'
+import { ResponseCodeChart } from './ResponseCodeChart'
 import {
   DashboardApiError,
   getDashboardArticles,
   getProviderDashboardStats,
   getProviderOverview,
+  getProviderResponseCodeDistribution,
 } from './dashboardApi'
 import type {
   DashboardArticle,
   ProviderDashboardStats,
   ProviderOverview as ProviderOverviewData,
+  ResponseCodeDistribution,
 } from './dashboardTypes'
 import styles from './ProviderOverview.module.css'
 
@@ -85,6 +88,9 @@ export function ProviderOverview({
   const [overview, setOverview] = useState<ProviderOverviewData | null>(null)
   const [stats, setStats] = useState<ProviderDashboardStats | null>(null)
   const [articles, setArticles] = useState<DashboardArticle[]>([])
+  const [responseCodes, setResponseCodes] = useState<
+    ResponseCodeDistribution[]
+  >([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -98,17 +104,21 @@ export function ProviderOverview({
       setError(null)
 
       try {
-        const [overviewResult, statsResult, articlesResult] = await Promise.all(
-          [
-            getProviderOverview(token!, providerId),
-            getProviderDashboardStats(token!),
-            getDashboardArticles(token!, {
-              provider_id: providerId,
-              limit: 10,
-              offset: 0,
-            }),
-          ],
-        )
+        const [
+          overviewResult,
+          statsResult,
+          articlesResult,
+          responseCodesResult,
+        ] = await Promise.all([
+          getProviderOverview(token!, providerId),
+          getProviderDashboardStats(token!),
+          getDashboardArticles(token!, {
+            provider_id: providerId,
+            limit: 10,
+            offset: 0,
+          }),
+          getProviderResponseCodeDistribution(token!, providerId),
+        ])
 
         if (cancelled) return
 
@@ -117,6 +127,7 @@ export function ProviderOverview({
           statsResult.find((item) => item.provider_id === providerId) ?? null,
         )
         setArticles(articlesResult.items)
+        setResponseCodes(responseCodesResult)
       } catch (loadError) {
         if (!cancelled) setError(errorMessage(loadError))
       } finally {
@@ -249,6 +260,7 @@ export function ProviderOverview({
               timeseries={stats.timeseries}
               funnel={stats.funnel}
             />
+            <ResponseCodeChart data={responseCodes} />
           </>
         ) : (
           <p className={styles.message}>

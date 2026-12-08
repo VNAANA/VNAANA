@@ -10,12 +10,24 @@ from Backend.Presentation.schemas.dashboard import (
     DashboardArticleList,
     DashboardSummary,
     ProviderDashboardStats,
+    ResponseCodeDistribution,
 )
 
 router = APIRouter(
     prefix="/admin/dashboard",
     tags=["admin", "dashboard"],
 )
+
+
+@router.get(
+    "/response-codes",
+    response_model=list[ResponseCodeDistribution],
+)
+def get_response_code_distribution(
+    _: AdminUser,
+    service: DashboardServiceDep,
+):
+    return service.get_response_code_distribution()
 
 
 @router.get(
