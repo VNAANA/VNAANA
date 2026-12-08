@@ -11,6 +11,9 @@ Layers:
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from Backend.Presentation.error_handlers import register_error_handlers
+from Backend.Presentation.rate_limit import add_rate_limiting
 from Backend.Presentation.routers import (
     ai,
     articles,
@@ -22,10 +25,6 @@ from Backend.Presentation.routers import (
     tags,
     users,
 )
-from Backend.Presentation.error_handlers import register_error_handlers
-from Backend.Presentation.rate_limit import add_rate_limiting
-from Backend.Presentation.routers import providers
-
 
 app = FastAPI(
     title="VNAANA API",

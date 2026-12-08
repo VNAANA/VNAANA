@@ -52,6 +52,7 @@ def update_provider_status(
 
     return provider
 
+
 @router.get("/{provider_id}/overview", response_model=ProviderOverviewRead)
 def get_provider_overview(
     provider_id: uuid.UUID,

@@ -4,12 +4,13 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+from Backend.config import get_settings
 from Backend.Logic.domain.user import User
 from Backend.Presentation.dependencies import UserServiceDep
 
-from Backend.config import get_settings
-
 bearer_scheme = HTTPBearer(auto_error=False)
+
 
 async def get_authenticated_subject(
     credentials: Annotated[

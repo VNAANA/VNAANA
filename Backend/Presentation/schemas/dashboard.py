@@ -1,8 +1,7 @@
 import uuid
 from datetime import datetime
-from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 from Backend.Presentation.schemas.articles import ArticleRead
 
