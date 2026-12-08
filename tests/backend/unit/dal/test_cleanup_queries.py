@@ -39,6 +39,8 @@ def test_stories_are_deleted_by_last_updated_at(db):
 
     assert sql.startswith("DELETE FROM stories")
     assert "stories.last_updated_at < " in sql
+    assert "NOT (EXISTS (SELECT" in sql
+    assert "weekly_summary_stories.story_id = stories.id" in sql
     assert list(compiled(db).params.values()) == [CUTOFF]
 
 

@@ -13,8 +13,12 @@ from Backend.Dal.models.story_translation import StoryTranslation
 from Backend.Dal.models.tag import Tag
 from Backend.Dal.models.user import User
 from Backend.Dal.models.user_tag import UserTag
+from Backend.Dal.models.weekly_summary import WeeklySummary
+from Backend.Dal.models.weekly_summary_story import WeeklySummaryStory
 
 __all__ = [
+    "WeeklySummary",
+    "WeeklySummaryStory",
     "Base",
     "User",
     "Tag",

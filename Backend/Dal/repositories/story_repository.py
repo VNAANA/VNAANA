@@ -33,6 +33,7 @@ from Backend.Dal.models import (
 from Backend.Dal.models import (
     StoryTranslation as StoryTranslationModel,
 )
+from Backend.Dal.models.weekly_summary_story import WeeklySummaryStory
 from Backend.Dal.repositories.article_repository import ArticleRepository
 from Backend.Logic.domain.story import Story, StoryCard, StoryDetails, StoryTagDetails
 from Backend.Logic.domain.story_article_link import StoryArticleLink
@@ -513,7 +514,14 @@ class StoryRepository(StoryRepositoryPort):
         # story_id set to NULL.
         result = self.db.execute(
             delete(StoryModel)
-            .where(StoryModel.last_updated_at < cutoff)
+            .where(
+                StoryModel.last_updated_at < cutoff,
+                ~exists(
+                    select(WeeklySummaryStory.story_id).where(
+                        WeeklySummaryStory.story_id == StoryModel.id
+                    )
+                ),
+            )
             .execution_options(synchronize_session=False)
         )
 
