@@ -1,3 +1,4 @@
+
 import logging
 
 import requests
@@ -41,27 +42,22 @@ class ArticleScrapingService:
 
         for article in articles:
             try:
-                content = self._extract_content(article.canonical_url)
+                content, response_code = self._extract_content(
+                    article.canonical_url
+                )
+
+                self.article_repository.update(
+                    article,
+                    content=content,
+                    response_code=response_code,
+                    is_scraped=True,
+                )
 
                 if content:
-                    self.article_repository.update(
-                        article,
-                        content=content,
-                        is_scraped=True,
-                    )
                     results["successful"] += 1
-
-                    logger.info(
-                        "Successfully scraped article %s.",
-                        article.id,
-                    )
+                    logger.info("Successfully scraped article %s.", article.id)
                 else:
-                    self.article_repository.update(
-                        article,
-                        is_scraped=True,
-                    )
                     results["failed"] += 1
-
                     logger.warning(
                         "No article content could be extracted for %s.",
                         article.id,
@@ -70,15 +66,13 @@ class ArticleScrapingService:
             except Exception:
                 results["failed"] += 1
 
-                logger.exception(
-                    "Failed to scrape article %s.",
-                    article.id,
-                )
+                logger.exception("Failed to scrape article %s.", article.id)
 
                 try:
                     self.article_repository.update(
                         article,
                         is_scraped=True,
+                        response_code=None,
                     )
                 except Exception:
                     logger.exception(
@@ -95,22 +89,26 @@ class ArticleScrapingService:
 
         return results
 
-    def _extract_content(self, url: str) -> str | None:
+    
+    def _extract_content(self, url: str) -> tuple[str | None, int]:
         """
         Download a page and extract its main article text.
 
-        Returns None if the page cannot be fetched or no meaningful
-        article text can be extracted.
+        Returns the extracted content and HTTP response status code.
         """
         response = requests.get(
             url,
             timeout=self.timeout,
             headers={
-                "User-Agent": ("VNAANA/1.0 (https://github.com/VNAANA/VNAANA)"),
+                "User-Agent": self.user_agent,
                 "Accept": "text/html,application/xhtml+xml",
             },
         )
-        response.raise_for_status()
+
+        response_code = response.status_code
+
+        if response_code >= 400:
+            return None, response_code
 
         content = trafilatura.extract(
             response.text,
@@ -122,4 +120,5 @@ class ArticleScrapingService:
         if content:
             content = content.strip()
 
-        return content or None
+        return content or None, response_code
+
