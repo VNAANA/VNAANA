@@ -57,7 +57,7 @@ class ProviderRepository(ProviderRepositoryPort):
         self.db.flush()
 
         return self._to_domain(provider_model)
-    
+
     def set_enabled(
         self,
         provider_id: uuid.UUID,

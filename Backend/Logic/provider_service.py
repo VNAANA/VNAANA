@@ -1,4 +1,3 @@
-
 from uuid import UUID
 
 from Backend.Logic.domain.provider import Provider

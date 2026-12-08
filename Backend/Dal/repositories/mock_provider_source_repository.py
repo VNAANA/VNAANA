@@ -1,7 +1,7 @@
+import uuid
 from typing import List
 from uuid import UUID
-import uuid
-from Backend.Logic.domain.provider_source import ProviderSource
+
 from Backend.Dal.mock_data.provider_sources import MOCK_PROVIDER_SOURCES
 from Backend.Logic.domain.provider_source import ProviderSource
 from Backend.Logic.ports.provider_source_repository import (
@@ -28,11 +28,7 @@ class MockProviderSourceRepository(ProviderSourceRepository):
         )
 
     def get_by_provider_id(self, provider_id: uuid.UUID) -> list[ProviderSource]:
-        return [
-            source
-            for source in self.sources
-            if source.provider_id == provider_id
-        ]
+        return [source for source in self.sources if source.provider_id == provider_id]
 
     def list(
         self,

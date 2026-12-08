@@ -2,15 +2,19 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
-from Backend.Logic.domain.provider import Provider
+
 from Backend.Dal.models import (
     Provider as ProviderModel,
+)
+from Backend.Dal.models import (
     ProviderSource as ProviderSourceModel,
 )
+from Backend.Logic.domain.provider import Provider
 from Backend.Logic.domain.provider_source import ProviderSource
 from Backend.Logic.ports.provider_source_repository import (
     ProviderSourceRepository as ProviderSourceRepositoryPort,
 )
+
 
 class ProviderSourceRepository(ProviderSourceRepositoryPort):
     def __init__(self, db: Session):
