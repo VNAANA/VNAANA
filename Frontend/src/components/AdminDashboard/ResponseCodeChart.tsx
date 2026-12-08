@@ -5,16 +5,16 @@ type Props = {
   data: ResponseCodeDistribution[]
 }
 
-const COLORS = [
-  '#4776d0',
-  '#16a085',
-  '#e5a13b',
-  '#d45b5b',
-  '#8b6bc1',
-  '#3197b5',
-  '#7b8794',
-  '#b07a4f',
-]
+function getResponseCodeColor(responseCode: number | null) {
+  if (responseCode === null) return '#D1D5DB'
+
+  if (responseCode >= 200 && responseCode < 300) return '#16A34A'
+  if (responseCode >= 300 && responseCode < 400) return '#EAB308'
+  if (responseCode >= 400 && responseCode < 500) return '#F97316'
+  if (responseCode >= 500 && responseCode < 600) return '#DC2626'
+
+  return '#9CA3AF'
+}
 
 function formatNumber(value: number) {
   return value.toLocaleString()
@@ -46,7 +46,7 @@ export function ResponseCodeChart({ data }: Props) {
 
   let currentAngle = -Math.PI / 2
 
-  const slices = entries.map((item, index) => {
+  const slices = entries.map((item) => {
     const percentage = item.article_count / total
     const startAngle = currentAngle
     const endAngle = startAngle + percentage * Math.PI * 2
@@ -71,7 +71,7 @@ export function ResponseCodeChart({ data }: Props) {
 
     return {
       ...item,
-      color: COLORS[index % COLORS.length],
+      color: getResponseCodeColor(item.response_code),
       path,
       percentage,
     }

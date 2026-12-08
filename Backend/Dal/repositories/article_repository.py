@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Any, List
+from uuid import UUID
 
 from sqlalchemy import (
     and_,
@@ -98,6 +99,24 @@ class ArticleRepository(ArticleRepositoryPort):
             **article_stats._mapping,
             **provider_stats._mapping,
         }
+
+    def get_response_code_distribution(
+        self,
+        provider_id: UUID | None = None,
+    ) -> List[dict[str, Any]]:
+        stmt = select(
+            ArticleModel.response_code.label("response_code"),
+            func.count(ArticleModel.id).label("article_count"),
+        )
+
+        if provider_id is not None:
+            stmt = stmt.where(ArticleModel.provider_id == provider_id)
+
+        stmt = stmt.group_by(ArticleModel.response_code).order_by(
+            ArticleModel.response_code.asc().nulls_last()
+        )
+
+        return [dict(row) for row in self.db.execute(stmt).mappings().all()]
 
     def get_provider_dashboard_stats(
         self,
@@ -492,15 +511,3 @@ class ArticleRepository(ArticleRepositoryPort):
         )
 
         return result.rowcount
-
-    def get_response_code_distribution(self) -> List[dict[str, Any]]:
-        stmt = (
-            select(
-                ArticleModel.response_code.label("response_code"),
-                func.count(ArticleModel.id).label("article_count"),
-            )
-            .group_by(ArticleModel.response_code)
-            .order_by(ArticleModel.response_code.asc().nulls_last())
-        )
-
-        return [dict(row) for row in self.db.execute(stmt).mappings().all()]

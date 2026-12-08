@@ -10,7 +10,6 @@ from Backend.Presentation.schemas.dashboard import (
     DashboardArticleList,
     DashboardSummary,
     ProviderDashboardStats,
-    ResponseCodeDistribution,
 )
 
 router = APIRouter(
@@ -19,15 +18,13 @@ router = APIRouter(
 )
 
 
-@router.get(
-    "/response-codes",
-    response_model=list[ResponseCodeDistribution],
-)
+@router.get("/response-codes")
 def get_response_code_distribution(
-    _: AdminUser,
     service: DashboardServiceDep,
+    _: AdminUser,
+    provider_id: UUID | None = None,
 ):
-    return service.get_response_code_distribution()
+    return service.get_response_code_distribution(provider_id)
 
 
 @router.get(

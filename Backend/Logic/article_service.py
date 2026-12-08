@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from typing import Any
+from uuid import UUID
 
 from Backend.Logic.domain.article import Article
 from Backend.Logic.exceptions import NotFoundError
@@ -17,8 +18,11 @@ class ArticleService:
         self.articles = articles
         self.providers = providers
 
-    def get_response_code_distribution(self) -> list[dict[str, Any]]:
-        return self.articles.get_response_code_distribution()
+    def get_response_code_distribution(
+        self,
+        provider_id: UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        return self.articles.get_response_code_distribution(provider_id)
 
     def list_articles(
         self,

@@ -4,6 +4,7 @@ import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any, List
+from uuid import UUID
 
 from Backend.Logic.domain.article import Article
 
@@ -123,6 +124,9 @@ class ArticleRepository(ABC):
     ) -> dict[str, int]: ...
 
     @abstractmethod
-    def get_response_code_distribution(self) -> list[dict[str, Any]]:
-        """Return the number of articles grouped by HTTP response code."""
+    def get_response_code_distribution(
+        self,
+        provider_id: UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return response-code counts, optionally filtered by provider."""
         ...

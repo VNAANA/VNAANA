@@ -26,8 +26,11 @@ class DashboardService:
             ),
         }
 
-    def get_response_code_distribution(self) -> list[dict[str, Any]]:
-        return self.articles.get_response_code_distribution()
+    def get_response_code_distribution(
+        self,
+        provider_id: UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        return self.articles.get_response_code_distribution(provider_id)
 
     @staticmethod
     def _success_rate(successful: int, failed: int) -> float | None:
