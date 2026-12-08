@@ -105,3 +105,19 @@ class ArticleRepository(ABC):
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[Article], int]: ...
+
+    @abstractmethod
+    def get_dashboard_timeseries(
+        self,
+        *,
+        since: datetime,
+        provider_id: uuid.UUID | None = None,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    def get_dashboard_funnel(
+        self,
+        *,
+        since: datetime,
+        provider_id: uuid.UUID | None = None,
+    ) -> dict[str, int]: ...

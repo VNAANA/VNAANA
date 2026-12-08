@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from typing import Any, List
-
+from datetime import datetime, timezone
 from sqlalchemy import (
     and_,
     case,
@@ -135,6 +135,86 @@ class ArticleRepository(ArticleRepositoryPort):
         )
 
         return [dict(row) for row in self.db.execute(stmt).mappings().all()]
+
+    def get_dashboard_timeseries(
+        self,
+        *,
+        since: datetime,
+        provider_id: uuid.UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        success, _, _ = self._scraping_conditions()
+
+        accessible = and_(
+            ArticleModel.response_code >= 200,
+            ArticleModel.response_code < 300,
+        )
+
+        date_column = func.date(ArticleModel.first_seen_at)
+
+        stmt = select(
+            date_column.label("date"),
+            func.count(ArticleModel.id).label("articles_found"),
+            func.count(case((accessible, 1))).label("pages_accessible"),
+            func.count(case((success, 1))).label("content_retrieved"),
+            func.count(case((ArticleModel.is_scraped.is_(True), 1))).label(
+                "scraping_attempts"
+            ),
+        ).where(ArticleModel.first_seen_at >= since)
+
+        if provider_id is not None:
+            stmt = stmt.where(ArticleModel.provider_id == provider_id)
+
+        stmt = stmt.group_by(date_column).order_by(date_column)
+
+        rows = self.db.execute(stmt).mappings().all()
+
+        result = []
+
+        for row in rows:
+            attempts = row["scraping_attempts"]
+            retrieved = row["content_retrieved"]
+
+            result.append(
+                {
+                    **dict(row),
+                    "success_rate": (
+                        round(retrieved / attempts * 100, 2) if attempts > 0 else None
+                    ),
+                }
+            )
+
+        return result
+
+    def get_dashboard_funnel(
+        self,
+        *,
+        since: datetime,
+        provider_id: uuid.UUID | None = None,
+    ) -> dict[str, int]:
+        success, _, _ = self._scraping_conditions()
+
+        accessible = and_(
+            ArticleModel.response_code >= 200,
+            ArticleModel.response_code < 300,
+        )
+
+        stmt = select(
+            func.count(ArticleModel.id).label("articles_found"),
+            func.count(case((accessible, 1))).label("pages_accessible"),
+            func.count(case((success, 1))).label("content_retrieved"),
+        ).where(
+            ArticleModel.first_seen_at >= max(
+                since,
+                datetime(2026, 12, 8, tzinfo=timezone.utc),
+            )
+        )
+
+        if provider_id is not None:
+            stmt = stmt.where(ArticleModel.provider_id == provider_id)
+
+        row = self.db.execute(stmt).one()
+
+        return dict(row._mapping)
 
     def list_dashboard_articles(
         self,

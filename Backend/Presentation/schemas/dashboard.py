@@ -1,9 +1,24 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
 from Backend.Presentation.schemas.articles import ArticleRead
+
+
+class DashboardTimeSeriesPoint(BaseModel):
+    date: date
+    articles_found: int
+    pages_accessible: int
+    content_retrieved: int
+    scraping_attempts: int
+    success_rate: float | None
+
+
+class DashboardFunnel(BaseModel):
+    articles_found: int
+    pages_accessible: int
+    content_retrieved: int
 
 
 class DashboardSummary(BaseModel):
@@ -19,6 +34,9 @@ class DashboardSummary(BaseModel):
     scraping_failed: int
     scraping_pending: int
     scraping_success_rate: float | None
+
+    timeseries: list[DashboardTimeSeriesPoint]
+    funnel: DashboardFunnel
 
 
 class ProviderDashboardStats(BaseModel):
@@ -38,6 +56,9 @@ class ProviderDashboardStats(BaseModel):
 
     last_collected_at: datetime | None
     latest_published_at: datetime | None
+
+    timeseries: list[DashboardTimeSeriesPoint]
+    funnel: DashboardFunnel
 
 
 class DashboardArticleList(BaseModel):

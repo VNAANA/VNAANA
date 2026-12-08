@@ -9,6 +9,23 @@ class DashboardService:
     def __init__(self, articles: ArticleRepository):
         self.articles = articles
 
+    def _get_analytics(
+        self,
+        *,
+        since: datetime,
+        provider_id: UUID | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "timeseries": self.articles.get_dashboard_timeseries(
+                since=since,
+                provider_id=provider_id,
+            ),
+            "funnel": self.articles.get_dashboard_funnel(
+                since=since,
+                provider_id=provider_id,
+            ),
+        }
+
     @staticmethod
     def _success_rate(successful: int, failed: int) -> float | None:
         completed = successful + failed
@@ -26,12 +43,17 @@ class DashboardService:
             since_30_days=now - timedelta(days=30),
         )
 
+        analytics = self._get_analytics(
+            since=now - timedelta(days=30),
+        )
+
         successful = stats["scraping_successful"]
         failed = stats["scraping_failed"]
 
         return {
             **stats,
             "scraping_success_rate": self._success_rate(successful, failed),
+            **analytics,
         }
 
     def get_provider_stats(self) -> list[dict[str, Any]]:
@@ -48,6 +70,11 @@ class DashboardService:
             successful = provider["scraping_successful"]
             failed = provider["scraping_failed"]
 
+            analytics = self._get_analytics(
+                since=now - timedelta(days=30),
+                provider_id=provider["provider_id"],
+            )
+
             result.append(
                 {
                     **provider,
@@ -55,6 +82,7 @@ class DashboardService:
                         successful,
                         failed,
                     ),
+                    **analytics,
                 }
             )
 
