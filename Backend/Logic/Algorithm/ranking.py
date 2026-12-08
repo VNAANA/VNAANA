@@ -34,14 +34,22 @@ def is_unlocked(tag_scores: TagScores, *, has_declared_tags: bool) -> bool:
 
 
 def story_score(tag_ids: list[uuid.UUID], tag_scores: TagScores) -> float:
-    """Average of the user's scores for the story's tags.
+    """Average of the user's scores for the story's tags, counting only the
+    tags the user has an opinion on.
 
-    A tag the user has no score for counts as 0. A story without tags is 0.
+    A tag without a score (or whose score faded to 0) is left out instead of
+    counting as 0, so a story isn't pushed down just because the classifier
+    gave it an extra tag the user never touched: Politics + Domestic scores
+    the same as Politics alone. A story with no known tags (or no tags) is 0.
     """
-    if not tag_ids:
+    known = [
+        tag_scores[tag_id] for tag_id in tag_ids if tag_scores.get(tag_id, 0.0) != 0
+    ]
+
+    if not known:
         return 0.0
 
-    return sum(tag_scores.get(tag_id, 0.0) for tag_id in tag_ids) / len(tag_ids)
+    return sum(known) / len(known)
 
 
 def final_score(score: float, last_updated_at: datetime, now: datetime) -> float:
