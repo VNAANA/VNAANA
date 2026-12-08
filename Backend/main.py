@@ -14,7 +14,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from Backend.Presentation.error_handlers import register_error_handlers
 from Backend.Presentation.rate_limit import add_rate_limiting
-from Backend.Presentation.routers import ai, articles, auth, login, stories, tags, users
+from Backend.Presentation.routers import (
+    ai,
+    articles,
+    auth,
+    dashboard,
+    login,
+    providers,
+    stories,
+    tags,
+    users,
+)
 
 app = FastAPI(
     title="VNAANA API",
@@ -48,6 +58,7 @@ app.add_middleware(
 
 register_error_handlers(app)
 
+app.include_router(providers.router)
 app.include_router(login.router)
 app.include_router(auth.router)
 app.include_router(users.router)
@@ -55,3 +66,4 @@ app.include_router(stories.router)
 app.include_router(articles.router)
 app.include_router(ai.router)
 app.include_router(tags.router)
+app.include_router(dashboard.router)
