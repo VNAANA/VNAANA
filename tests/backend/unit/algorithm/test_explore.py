@@ -48,7 +48,7 @@ def test_a_story_without_tags_is_never_neutral():
 
 def test_near_zero_is_a_story_score_between_minus_one_and_one():
     assert is_near_zero([MUSIC], SCORES)  # 0.5
-    assert is_near_zero([MUSIC, POLITICS], SCORES)  # 0.25
+    assert is_near_zero([MUSIC, POLITICS], SCORES)  # 0.5, POLITICS left out
     assert not is_near_zero([HIKING], SCORES)  # 10
     assert not is_near_zero([FOOTBALL], SCORES)  # -5
 

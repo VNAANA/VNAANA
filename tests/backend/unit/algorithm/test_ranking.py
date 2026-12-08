@@ -19,8 +19,35 @@ def test_story_score_is_the_average_of_its_tags():
     assert story_score([HIKING, SPORT], {HIKING: 10, SPORT: -2}) == 4
 
 
-def test_tag_without_a_score_counts_as_zero():
-    assert story_score([HIKING, POLITICS], {HIKING: 10}) == 5
+def test_tag_without_a_score_is_left_out():
+    assert story_score([HIKING, POLITICS], {HIKING: 10}) == 10
+
+
+def test_tag_whose_score_faded_to_zero_is_left_out():
+    assert story_score([HIKING, POLITICS], {HIKING: 10, POLITICS: 0.0}) == 10
+
+
+def test_story_with_only_unknown_tags_scores_zero():
+    assert story_score([POLITICS], {HIKING: 10}) == 0
+
+
+def test_extra_unknown_tags_dont_push_a_picked_topic_down():
+    """Three picked topics at +5: a story the classifier tagged with a picked
+    topic plus an unpicked one ranks the same as a single-tag story, so one
+    topic with mostly single-tag stories can't take over the feed."""
+    domestic = new_id()
+    scores = {HIKING: 5.0, SPORT: 5.0, POLITICS: 5.0}
+    sport_only = make_story("sport", updated_days_ago=1)
+    politics_domestic = make_story("politics + domestic", updated_days_ago=0)
+
+    feed = rank_stories(
+        [sport_only, politics_domestic],
+        {sport_only.id: [SPORT], politics_domestic.id: [POLITICS, domestic]},
+        scores,
+        NOW,
+    )
+
+    assert [item.story for item in feed] == [politics_domestic, sport_only]
 
 
 def test_story_without_tags_scores_zero():
