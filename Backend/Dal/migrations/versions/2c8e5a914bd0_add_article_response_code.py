@@ -1,7 +1,7 @@
 """Add an optional response code to articles."""
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "2c8e5a914bd0"
 down_revision = "9d2a6f84b017"

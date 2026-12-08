@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from Backend.Dal.models import Article, Story, StoryArticle, StoryStatus
 from Backend.Logic.story_grouping import (
     GROUPING_TIMEZONE,
-    article_day,
+    GROUPING_WINDOW,
     assess_story,
     cosine,
     exclusion_reason,
@@ -111,11 +111,20 @@ def _load_existing_groups(
     publication_day,
     event_time,
 ):
-    recent_member = StoryArticle.article.has(
-        period
-        if publication_day is not None
-        else event_time >= datetime.now(timezone.utc) - timedelta(days=31)
+    candidate_period = (
+        event_time >= datetime.now(timezone.utc) - timedelta(days=30) - GROUPING_WINDOW
     )
+    if publication_day is not None:
+        start = datetime.combine(
+            publication_day, time.min, GROUPING_TIMEZONE
+        ).astimezone(timezone.utc)
+        end = datetime.combine(
+            publication_day + timedelta(days=1), time.min, GROUPING_TIMEZONE
+        ).astimezone(timezone.utc)
+        candidate_period = (event_time >= start - GROUPING_WINDOW) & (
+            event_time < end + GROUPING_WINDOW
+        )
+    recent_member = StoryArticle.article.has(candidate_period)
 
     stories = db.scalars(
         select(Story)
@@ -142,11 +151,6 @@ def _load_existing_groups(
 
         if any(
             (member.language or "nl").lower() not in DUTCH_CODES for member in members
-        ):
-            continue
-
-        if publication_day is not None and any(
-            article_day(member) != publication_day for member in members
         ):
             continue
 
