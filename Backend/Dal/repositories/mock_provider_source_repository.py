@@ -1,3 +1,4 @@
+import uuid
 from typing import List
 from uuid import UUID
 
@@ -25,6 +26,9 @@ class MockProviderSourceRepository(ProviderSourceRepository):
             (source for source in self._sources if source.id == source_id),
             None,
         )
+
+    def get_by_provider_id(self, provider_id: uuid.UUID) -> list[ProviderSource]:
+        return [source for source in self.sources if source.provider_id == provider_id]
 
     def list(
         self,

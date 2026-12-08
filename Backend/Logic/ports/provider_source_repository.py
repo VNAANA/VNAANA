@@ -1,6 +1,5 @@
-
-from abc import ABC, abstractmethod
 import uuid
+from abc import ABC, abstractmethod
 
 from Backend.Logic.domain.provider_source import ProviderSource
 

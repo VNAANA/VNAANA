@@ -16,6 +16,7 @@ class ProviderRead(ORMModel):
 
 
 class ArticleCreate(BaseModel):
+    response_code: int | None = None
     provider_id: uuid.UUID
     canonical_url: str = Field(min_length=1, examples=["https://nos.nl/artikel/123456"])
     title: str = Field(min_length=1)
@@ -41,6 +42,7 @@ class ArticleSummary(ORMModel):
 
 
 class ArticleRead(ORMModel):
+    response_code: int | None = None
     img_url: str | None = None
     id: uuid.UUID
     provider: ProviderRead

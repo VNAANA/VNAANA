@@ -16,7 +16,11 @@ from sqlalchemy.orm import Session
 
 from Backend.Dal.models import (
     Article as ArticleModel,
+)
+from Backend.Dal.models import (
     Provider as ProviderModel,
+)
+from Backend.Dal.models import (
     StoryArticle as StoryArticleModel,
 )
 from Backend.Logic.domain.article import Article, ArticleProvider
@@ -54,6 +58,7 @@ class ArticleRepository(ArticleRepositoryPort):
         scraping_pending = ArticleModel.is_scraped.is_(False)
 
         return scraping_success, scraping_failed, scraping_pending
+
     def get_dashboard_summary(
         self,
         *,
@@ -65,15 +70,11 @@ class ArticleRepository(ArticleRepositoryPort):
         article_stats = self.db.execute(
             select(
                 func.count(ArticleModel.id).label("total_articles"),
+                func.count(case((ArticleModel.first_seen_at >= since_7_days, 1))).label(
+                    "articles_last_7_days"
+                ),
                 func.count(
-                    case(
-                        (ArticleModel.first_seen_at >= since_7_days, 1)
-                    )
-                ).label("articles_last_7_days"),
-                func.count(
-                    case(
-                        (ArticleModel.first_seen_at >= since_30_days, 1)
-                    )
+                    case((ArticleModel.first_seen_at >= since_30_days, 1))
                 ).label("articles_last_30_days"),
                 func.count(case((success, 1))).label("scraping_successful"),
                 func.count(case((failed, 1))).label("scraping_failed"),
@@ -84,12 +85,12 @@ class ArticleRepository(ArticleRepositoryPort):
         provider_stats = self.db.execute(
             select(
                 func.count(ProviderModel.id).label("total_providers"),
-                func.count(
-                    case((ProviderModel.is_enabled.is_(True), 1))
-                ).label("enabled_providers"),
-                func.count(
-                    case((ProviderModel.is_enabled.is_(False), 1))
-                ).label("disabled_providers"),
+                func.count(case((ProviderModel.is_enabled.is_(True), 1))).label(
+                    "enabled_providers"
+                ),
+                func.count(case((ProviderModel.is_enabled.is_(False), 1))).label(
+                    "disabled_providers"
+                ),
             )
         ).one()
 
@@ -113,15 +114,11 @@ class ArticleRepository(ArticleRepositoryPort):
                 ProviderModel.domain.label("domain"),
                 ProviderModel.is_enabled.label("is_enabled"),
                 func.count(ArticleModel.id).label("total_articles"),
+                func.count(case((ArticleModel.first_seen_at >= since_7_days, 1))).label(
+                    "articles_last_7_days"
+                ),
                 func.count(
-                    case(
-                        (ArticleModel.first_seen_at >= since_7_days, 1)
-                    )
-                ).label("articles_last_7_days"),
-                func.count(
-                    case(
-                        (ArticleModel.first_seen_at >= since_30_days, 1)
-                    )
+                    case((ArticleModel.first_seen_at >= since_30_days, 1))
                 ).label("articles_last_30_days"),
                 func.count(case((success, 1))).label("scraping_successful"),
                 func.count(case((failed, 1))).label("scraping_failed"),
@@ -137,10 +134,7 @@ class ArticleRepository(ArticleRepositoryPort):
             .order_by(ProviderModel.name)
         )
 
-        return [
-            dict(row)
-            for row in self.db.execute(stmt).mappings().all()
-        ]
+        return [dict(row) for row in self.db.execute(stmt).mappings().all()]
 
     def list_dashboard_articles(
         self,
@@ -177,11 +171,7 @@ class ArticleRepository(ArticleRepositoryPort):
         elif scrape_status == "pending":
             filters.append(pending)
 
-        count_stmt = (
-            select(func.count())
-            .select_from(ArticleModel)
-            .where(*filters)
-        )
+        count_stmt = select(func.count()).select_from(ArticleModel).where(*filters)
 
         total = self.db.scalar(count_stmt) or 0
 
@@ -199,7 +189,7 @@ class ArticleRepository(ArticleRepositoryPort):
             [self._to_domain(article) for article in article_models],
             total,
         )
-    
+
     @staticmethod
     def _to_domain(article_model: ArticleModel) -> Article:
         provider = article_model.provider
@@ -220,6 +210,7 @@ class ArticleRepository(ArticleRepositoryPort):
             title=article_model.title,
             description=article_model.description,
             content=article_model.content,
+            response_code=article_model.response_code,
             is_scraped=article_model.is_scraped,
             author=article_model.author,
             language=article_model.language,
@@ -308,6 +299,7 @@ class ArticleRepository(ArticleRepositoryPort):
             "title",
             "description",
             "img_url",
+            "response_code",
             "author",
             "language",
             "published_at",
