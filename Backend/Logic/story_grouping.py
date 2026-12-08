@@ -3,12 +3,14 @@
 import math
 import re
 from collections import Counter
+from datetime import timedelta, timezone
 from zoneinfo import ZoneInfo
 
 STOPWORDS = set(
     "de het een en van in op te met voor aan bij om tot uit naar is zijn was wordt worden door als dat die dit over ook of er na".split()
 )
 GROUPING_TIMEZONE = ZoneInfo("Europe/Amsterdam")
+GROUPING_WINDOW = timedelta(days=3)
 MIN_SCORE = 0.45
 MIN_MARGIN = 0.04
 REPRESENTATIVE_LIMIT = 3
@@ -132,14 +134,16 @@ def _assess_group_candidate(
     primary,
     members,
     vectors,
-    day,
+    timestamp,
     representative_limit,
 ):
     """Score one story as a possible match for an article."""
     if not members:
         return "skip", None
 
-    if article_day(primary) != day or any(article_day(m) != day for m in members):
+    times = [timestamp, article_time(primary).astimezone(timezone.utc)]
+    times.extend(article_time(member).astimezone(timezone.utc) for member in members)
+    if max(times) - min(times) > GROUPING_WINDOW:
         return "skip", None
 
     if any(event_conflict(article, member) for member in members):
@@ -187,7 +191,7 @@ def _assessment_reason(scores, conflicts, threshold):
         return (
             "conflicting event location or date"
             if conflicts
-            else "no candidate on the same publication day"
+            else "no candidate within the 72-hour grouping window"
         )
 
     if scores[0][0] < threshold:
@@ -211,7 +215,8 @@ def assess_story(
     scores = []
     candidate_details = {}
     conflicts = []
-    day = article_day(article)
+    article_day(article)  # Validate the timezone-aware timestamp.
+    timestamp = article_time(article).astimezone(timezone.utc)
 
     for story_id, (primary, members) in groups.items():
         status, result = _assess_group_candidate(
@@ -220,7 +225,7 @@ def assess_story(
             primary,
             members,
             vectors,
-            day,
+            timestamp,
             representative_limit,
         )
 

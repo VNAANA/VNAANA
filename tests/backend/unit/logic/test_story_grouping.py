@@ -11,7 +11,7 @@ def test_assessment_distinguishes_rejections():
     incoming, candidate = article(1, "Incoming"), article(2, "Candidate")
     vectors = {1: {"a": 1}, 2: {"a": MIN_SCORE / 2}}
     groups = {2: (candidate, [candidate])}
-    assert assess_story(incoming, {}, vectors)["reason"] == "no candidate on the same publication day"
+    assert assess_story(incoming, {}, vectors)["reason"] == "no candidate within the 72-hour grouping window"
     assert assess_story(incoming, groups, vectors)["reason"] == "below threshold"
     vectors[2] = {"a": 1}
     groups[3] = (candidate, [candidate])
@@ -123,18 +123,26 @@ def test_old_primary_cannot_bypass_window_through_recent_unrelated_member():
     assert choose_story(incoming, {1: (old, [old, recent])}, vectors) is None
 
 
-def test_identical_articles_on_different_days_stay_separate():
+def test_identical_articles_on_adjacent_days_group_together():
     first, second = article(1, "First"), article(2, "Second")
     incoming = article(3, "Incoming", days=1)
     vectors = {1: {"a": 1}, 2: {"a": 0.8, "b": 0.6}, 3: {"a": 1}}
-    assert choose_story(incoming, {1: (first, [first, second])}, vectors) is None
+    assert choose_story(incoming, {1: (first, [first, second])}, vectors) == 1
 
 
-def test_amsterdam_midnight_splits_articles_two_minutes_apart():
+def test_amsterdam_midnight_does_not_split_matching_articles():
     first, incoming = article(1, "Storm"), article(2, "Storm")
     first.published_at += timedelta(hours=22, minutes=59)
     incoming.published_at += timedelta(hours=23, minutes=1)
     vectors = {1: {"a": 1}, 2: {"a": 1}}
+    assert choose_story(incoming, {1: (first, [first])}, vectors) == 1
+
+
+def test_grouping_window_includes_exactly_72_hours():
+    first, incoming = article(1, "Storm"), article(2, "Storm", days=3)
+    vectors = {1: {"a": 1}, 2: {"a": 1}}
+    assert choose_story(incoming, {1: (first, [first])}, vectors) == 1
+    incoming.published_at += timedelta(seconds=1)
     assert choose_story(incoming, {1: (first, [first])}, vectors) is None
 
 

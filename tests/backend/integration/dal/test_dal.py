@@ -268,6 +268,12 @@ class PersistenceTests(unittest.TestCase):
         first_times = {story.id: story.first_published_at for story in stories}
         self.assertEqual(run(self.db, date(2026, 11, 16), apply=True)["assigned_articles"], 0)
         self.assertEqual(first_times, {story.id: story.first_published_at for story in stories})
+        # A later day run must find the existing matching story across midnight.
+        self.assertEqual(run(self.db, date(2026, 11, 17), apply=True)["assigned_articles"], 1)
+        self.db.expire_all()
+        stories = self.db.scalars(select(Story)).all()
+        self.assertEqual(len(stories), 2)
+        self.assertEqual(sorted(len(story.articles) for story in stories), [1, 3])
 
     def test_dutch_story_grouping_and_retry(self):
         for index, title in enumerate([
