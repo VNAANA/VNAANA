@@ -111,11 +111,19 @@ def _load_existing_groups(
     publication_day,
     event_time,
 ):
-    candidate_period = event_time >= datetime.now(timezone.utc) - timedelta(days=30) - GROUPING_WINDOW
+    candidate_period = (
+        event_time >= datetime.now(timezone.utc) - timedelta(days=30) - GROUPING_WINDOW
+    )
     if publication_day is not None:
-        start = datetime.combine(publication_day, time.min, GROUPING_TIMEZONE).astimezone(timezone.utc)
-        end = datetime.combine(publication_day + timedelta(days=1), time.min, GROUPING_TIMEZONE).astimezone(timezone.utc)
-        candidate_period = (event_time >= start - GROUPING_WINDOW) & (event_time < end + GROUPING_WINDOW)
+        start = datetime.combine(
+            publication_day, time.min, GROUPING_TIMEZONE
+        ).astimezone(timezone.utc)
+        end = datetime.combine(
+            publication_day + timedelta(days=1), time.min, GROUPING_TIMEZONE
+        ).astimezone(timezone.utc)
+        candidate_period = (event_time >= start - GROUPING_WINDOW) & (
+            event_time < end + GROUPING_WINDOW
+        )
     recent_member = StoryArticle.article.has(candidate_period)
 
     stories = db.scalars(
