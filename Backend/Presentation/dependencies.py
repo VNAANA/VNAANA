@@ -25,6 +25,9 @@ from Backend.Dal.repositories.engagement_event_repository import (
 from Backend.Dal.repositories.provider_repository import (
     ProviderRepository as DalProviderRepository,
 )
+from Backend.Dal.repositories.provider_source_repository import (
+    ProviderSourceRepository as DalProviderSourceRepository,
+)
 from Backend.Dal.repositories.story_repository import (
     StoryRepository as DalStoryRepository,
 )
@@ -38,12 +41,14 @@ from Backend.database import get_db
 from Backend.Logic.ai_service import AIService
 from Backend.Logic.algorithm_service import AlgorithmService
 from Backend.Logic.article_service import ArticleService
+from Backend.Logic.dashboard_service import DashboardService
 from Backend.Logic.fallback_translator import FallbackTranslator
 from Backend.Logic.fontys_client import FontysClient
 from Backend.Logic.google_translate_client import GoogleTranslateClient
 from Backend.Logic.groq_translator import GroqTranslator
 from Backend.Logic.ollama_client import OllamaClient
 from Backend.Logic.ports.translator import Translator
+from Backend.Logic.provider_service import ProviderService
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
@@ -102,6 +107,36 @@ ArticleServiceDep = Annotated[
     Depends(get_article_service),
 ]
 
+
+def get_dashboard_service(db: DbSession) -> DashboardService:
+    return DashboardService(
+        articles=DalArticleRepository(db),
+    )
+
+
+DashboardServiceDep = Annotated[
+    DashboardService,
+    Depends(get_dashboard_service),
+]
+
+# ---------------------------------------------------------------------------
+# Provider
+# ---------------------------------------------------------------------------
+
+
+def get_provider_service(
+    db: DbSession,
+) -> ProviderService:
+    return ProviderService(
+        repository=DalProviderRepository(db),
+        source_repository=DalProviderSourceRepository(db),
+    )
+
+
+ProviderServiceDep = Annotated[
+    ProviderService,
+    Depends(get_provider_service),
+]
 
 # ---------------------------------------------------------------------------
 # Story

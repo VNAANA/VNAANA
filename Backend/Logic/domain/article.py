@@ -41,6 +41,7 @@ class Article:
     published_at: datetime | None
     first_seen_at: datetime
     last_seen_at: datetime
+    response_code: int | None = None
     last_updated_at: datetime | None = None
 
     img_url: str | None = None

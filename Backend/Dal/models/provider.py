@@ -24,7 +24,9 @@ class Provider(Base):
     domain: Mapped[str] = mapped_column(String, nullable=False, unique=True)
     country_code: Mapped[str | None] = mapped_column(CHAR(2))
     reliability_status: Mapped[str] = mapped_column(String, nullable=False)
-    is_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=true())
+    is_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

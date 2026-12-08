@@ -60,7 +60,9 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(len(Base.metadata.tables), 12)
         self.assertNotIn("age_band", User.__table__.c)
         self.assertNotIn("region", User.__table__.c)
-        self.assertEqual(sum(len(t.columns) for t in Base.metadata.tables.values()), 82)
+        self.assertEqual(sum(len(t.columns) for t in Base.metadata.tables.values()), 83)
+        self.assertTrue(Article.__table__.c.response_code.nullable)
+        self.assertEqual(str(Article.__table__.c.response_code.type), "INTEGER")
         self.assertFalse(User.__table__.c.is_admin.nullable)
         self.assertIs(User.__table__.c.is_admin.default.arg, False)
         self.assertNotIn("language", Story.__table__.c)
@@ -266,6 +268,12 @@ class PersistenceTests(unittest.TestCase):
         first_times = {story.id: story.first_published_at for story in stories}
         self.assertEqual(run(self.db, date(2026, 11, 16), apply=True)["assigned_articles"], 0)
         self.assertEqual(first_times, {story.id: story.first_published_at for story in stories})
+        # A later day run must find the existing matching story across midnight.
+        self.assertEqual(run(self.db, date(2026, 11, 17), apply=True)["assigned_articles"], 1)
+        self.db.expire_all()
+        stories = self.db.scalars(select(Story)).all()
+        self.assertEqual(len(stories), 2)
+        self.assertEqual(sorted(len(story.articles) for story in stories), [1, 3])
 
     def test_dutch_story_grouping_and_retry(self):
         for index, title in enumerate([

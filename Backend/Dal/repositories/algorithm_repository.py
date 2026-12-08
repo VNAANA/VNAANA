@@ -171,10 +171,15 @@ class AlgorithmRepository(AlgorithmRepositoryPort):
         self, user_id: uuid.UUID, story_id: uuid.UUID, reaction: Reaction, at: datetime
     ) -> StoryReaction:
         EngagementEventRepository(self.db).add(
-            user_id=user_id, story_id=story_id, session_id=uuid.uuid4(),
-            event_type=reaction.value, occurred_at=at,
+            user_id=user_id,
+            story_id=story_id,
+            session_id=uuid.uuid4(),
+            event_type=reaction.value,
+            occurred_at=at,
         )
-        return StoryReaction(user_id=user_id, story_id=story_id, reaction=reaction, updated_at=at)
+        return StoryReaction(
+            user_id=user_id, story_id=story_id, reaction=reaction, updated_at=at
+        )
 
     def delete_reaction(self, user_id: uuid.UUID, story_id: uuid.UUID) -> None:
         self.db.execute(

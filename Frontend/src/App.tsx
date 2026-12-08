@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
+import { ProviderOverview } from './components/AdminDashboard/ProviderOverview'
 import { BriefingCard } from './components/BriefingCard/BriefingCard'
 import { ExplorePage } from './components/ExplorePage/ExplorePage'
 import { FeedPost } from './components/FeedPost/FeedPost'
@@ -19,6 +20,8 @@ import { useStrings } from './hooks/useStrings'
 import { getAccount } from './utils/account'
 import { exploreFilterFromHash, isExploreHash } from './utils/explore'
 import { readStorage, writeStorage } from './utils/storage'
+import { AdminDashboard } from './components/AdminDashboard/AdminDashboard'
+import { DashboardAccessGuard } from './components/AdminDashboard/DashboardAccessGuard'
 import styles from './App.module.css'
 
 // Session storage: the briefing comes back in a new browser session, like a new morning notification.
@@ -67,6 +70,40 @@ export default function App() {
       ids.has(articleId) ? ids : new Set(ids).add(articleId),
     )
   }, [])
+
+  const dashboardPath = window.location.pathname
+  const providerOverviewMatch = dashboardPath.match(
+    /^\/dashboard\/providers\/([^/]+)\/?$/,
+  )
+
+  if (providerOverviewMatch) {
+    return (
+      <DashboardAccessGuard
+        token={auth.session?.access_token ?? null}
+        checkingSession={auth.checkingSession}
+      >
+        <ProviderOverview
+          token={auth.session?.access_token ?? null}
+          checkingSession={auth.checkingSession}
+          providerId={decodeURIComponent(providerOverviewMatch[1])}
+        />
+      </DashboardAccessGuard>
+    )
+  }
+
+  if (dashboardPath === '/dashboard' || dashboardPath === '/dashboard/') {
+    return (
+      <DashboardAccessGuard
+        token={auth.session?.access_token ?? null}
+        checkingSession={auth.checkingSession}
+      >
+        <AdminDashboard
+          token={auth.session?.access_token ?? null}
+          checkingSession={auth.checkingSession}
+        />
+      </DashboardAccessGuard>
+    )
+  }
 
   // Onboarding, after login or registration, once the backend profile is loaded
   // and until it is completed: one pop-up with two slides, consent (Accept /

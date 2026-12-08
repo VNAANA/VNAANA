@@ -1,7 +1,15 @@
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from Backend.Dal.models import ProviderSource as ProviderSourceModel
+from Backend.Dal.models import (
+    Provider as ProviderModel,
+)
+from Backend.Dal.models import (
+    ProviderSource as ProviderSourceModel,
+)
+from Backend.Logic.domain.provider import Provider
 from Backend.Logic.domain.provider_source import ProviderSource
 from Backend.Logic.ports.provider_source_repository import (
     ProviderSourceRepository as ProviderSourceRepositoryPort,
@@ -27,14 +35,50 @@ class ProviderSourceRepository(ProviderSourceRepositoryPort):
             configuration=source.configuration or {},
         )
 
-    async def get_active_sources(self) -> list[ProviderSource]:
+    def get_by_provider_id(
+        self,
+        provider_id: uuid.UUID,
+    ) -> list[ProviderSource]:
         stmt = (
             select(ProviderSourceModel)
+            .join(ProviderModel)
             .options(selectinload(ProviderSourceModel.provider))
-            .where(ProviderSourceModel.is_active.is_(True))
+            .where(ProviderSourceModel.provider_id == provider_id)
             .order_by(ProviderSourceModel.name)
         )
 
         sources = self.db.scalars(stmt).all()
 
         return [self._to_domain(source) for source in sources]
+
+    async def get_active_sources(self) -> list[ProviderSource]:
+        stmt = (
+            select(ProviderSourceModel)
+            .join(ProviderModel)
+            .options(selectinload(ProviderSourceModel.provider))
+            .where(
+                ProviderSourceModel.is_active.is_(True),
+                ProviderModel.is_enabled.is_(True),
+            )
+            .order_by(ProviderSourceModel.name)
+        )
+
+        sources = self.db.scalars(stmt).all()
+
+        return [self._to_domain(source) for source in sources]
+
+    def set_enabled(
+        self,
+        provider_id: uuid.UUID,
+        is_enabled: bool,
+    ) -> Provider | None:
+        provider = self.db.get(ProviderModel, provider_id)
+
+        if provider is None:
+            return None
+
+        provider.is_enabled = is_enabled
+
+        self.db.flush()
+
+        return self._to_domain(provider)
