@@ -18,6 +18,15 @@ router = APIRouter(
 )
 
 
+@router.get("/response-codes")
+def get_response_code_distribution(
+    service: DashboardServiceDep,
+    _: AdminUser,
+    provider_id: UUID | None = None,
+):
+    return service.get_response_code_distribution(provider_id)
+
+
 @router.get(
     "/summary",
     response_model=DashboardSummary,

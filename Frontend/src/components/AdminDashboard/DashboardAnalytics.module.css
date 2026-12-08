@@ -1,0 +1,267 @@
+
+.analyticsGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: 20px;
+  width: 100%;
+  margin-top: 24px;
+  align-items: stretch;
+}
+
+.panel {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.panelHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panelHeading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.panelHeading p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.period {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.legend i {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  border-radius: 3px;
+}
+
+.articleLegend {
+  background: #2563eb;
+}
+
+.rateLegend {
+  background: #059669;
+}
+
+.chartWrap {
+  width: 100%;
+  margin-top: 16px;
+  min-height: 220px;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.gridLine {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.axisLabel {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.articleLine,
+.rateLine {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.articleLine {
+  stroke: #2563eb;
+}
+
+.rateLine {
+  stroke: #059669;
+}
+
+.articlePoint {
+  fill: #2563eb;
+}
+
+.ratePoint {
+  fill: #059669;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Funnel */
+
+.funnel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 30px;
+  align-items: center;
+}
+
+.funnelStage {
+  position: relative;
+  min-width: 0;
+}
+
+.funnelStageHeading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  margin-bottom: 12px;
+  min-height: 54px;
+  font-size: 12px;
+}
+
+.funnelStageHeading span {
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.funnelStageHeading strong {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.funnelTrack {
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--surface-2);
+}
+
+.funnelBar {
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  transition: width 250ms ease;
+}
+
+.found {
+  background: #2563eb;
+}
+
+.accessible {
+  background: #0891b2;
+}
+
+.retrieved {
+  background: #059669;
+}
+
+.funnelArrow {
+  position: absolute;
+  right: -17px;
+  top: 50%;
+  color: var(--muted);
+  font-size: 18px;
+  transform: translateY(-50%);
+}
+
+.funnelNote {
+  margin: 28px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Responsive layout */
+
+@media (max-width: 1100px) {
+  .analyticsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .funnel {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .funnelStageHeading {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 0;
+  }
+
+  .funnelArrow {
+    right: 50%;
+    top: auto;
+    bottom: -25px;
+    transform: translateX(50%) rotate(90deg);
+  }
+}
+
+@media (max-width: 520px) {
+  .panel {
+    padding: 16px;
+  }
+
+  .panelHeading {
+    flex-direction: column;
+  }
+
+  .period {
+    align-self: flex-start;
+  }
+
+  .legend {
+    gap: 12px;
+  }
+}

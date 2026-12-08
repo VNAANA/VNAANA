@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DashboardAnalytics } from './DashboardAnalytics'
+import { ResponseCodeChart } from './ResponseCodeChart'
 import {
   DashboardApiError,
   getDashboardArticles,
   getDashboardSummary,
   getProviderDashboardStats,
+  getResponseCodeDistribution,
   updateProviderStatus,
 } from './dashboardApi'
 import type {
@@ -11,6 +14,7 @@ import type {
   DashboardArticleFilters,
   DashboardSummary,
   ProviderDashboardStats,
+  ResponseCodeDistribution,
 } from './dashboardTypes'
 import styles from './AdminDashboard.module.css'
 
@@ -72,6 +76,9 @@ export function AdminDashboard({ token, checkingSession }: Props) {
   const [providers, setProviders] = useState<ProviderDashboardStats[]>([])
   const [articles, setArticles] = useState<DashboardArticle[]>([])
   const [totalArticles, setTotalArticles] = useState(0)
+  const [responseCodes, setResponseCodes] = useState<
+    ResponseCodeDistribution[]
+  >([])
 
   const [filters, setFilters] = useState<DashboardArticleFilters>({
     limit: PAGE_SIZE,
@@ -91,13 +98,16 @@ export function AdminDashboard({ token, checkingSession }: Props) {
     setError(null)
 
     try {
-      const [summaryResult, providersResult] = await Promise.all([
-        getDashboardSummary(token),
-        getProviderDashboardStats(token),
-      ])
+      const [summaryResult, providersResult, responseCodesResult] =
+        await Promise.all([
+          getDashboardSummary(token),
+          getProviderDashboardStats(token),
+          getResponseCodeDistribution(token),
+        ])
 
       setSummary(summaryResult)
       setProviders(providersResult)
+      setResponseCodes(responseCodesResult)
     } catch (loadError) {
       setError(errorMessage(loadError))
     } finally {
@@ -226,35 +236,49 @@ export function AdminDashboard({ token, checkingSession }: Props) {
             </div>
 
             {summary && (
-              <div className={styles.statsGrid}>
-                <StatCard
-                  label="Total providers"
-                  value={summary.total_providers}
-                  detail={`${summary.enabled_providers} enabled · ${summary.disabled_providers} disabled`}
+              <>
+                <div className={styles.statsGrid}>
+                  <StatCard
+                    label="Total providers"
+                    value={summary.total_providers}
+                    detail={`${summary.enabled_providers} enabled · ${summary.disabled_providers} disabled`}
+                  />
+
+                  <StatCard
+                    label="Total articles"
+                    value={summary.total_articles.toLocaleString()}
+                    detail={`${summary.articles_last_7_days.toLocaleString()} in the last 7 days`}
+                  />
+
+                  <StatCard
+                    label="Articles · 30 days"
+                    value={summary.articles_last_30_days.toLocaleString()}
+                  />
+
+                  <StatCard
+                    label="Scraping success rate"
+                    value={formatRate(summary.scraping_success_rate)}
+                    detail={`${summary.scraping_successful} successful`}
+                  />
+
+                  <StatCard
+                    label="Scraping failed"
+                    value={summary.scraping_failed}
+                  />
+
+                  <StatCard
+                    label="Scraping pending"
+                    value={summary.scraping_pending}
+                  />
+                </div>
+
+                <DashboardAnalytics
+                  timeseries={summary.timeseries}
+                  funnel={summary.funnel}
                 />
-                <StatCard
-                  label="Total articles"
-                  value={summary.total_articles.toLocaleString()}
-                  detail={`${summary.articles_last_7_days.toLocaleString()} in the last 7 days`}
-                />
-                <StatCard
-                  label="Articles · 30 days"
-                  value={summary.articles_last_30_days.toLocaleString()}
-                />
-                <StatCard
-                  label="Scraping success rate"
-                  value={formatRate(summary.scraping_success_rate)}
-                  detail={`${summary.scraping_successful} successful`}
-                />
-                <StatCard
-                  label="Scraping failed"
-                  value={summary.scraping_failed}
-                />
-                <StatCard
-                  label="Scraping pending"
-                  value={summary.scraping_pending}
-                />
-              </div>
+
+                <ResponseCodeChart data={responseCodes} />
+              </>
             )}
 
             {!summary && !loading && !error && (
