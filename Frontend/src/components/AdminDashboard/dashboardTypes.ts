@@ -1,3 +1,18 @@
+export type DashboardTimeSeriesPoint = {
+  date: string
+  articles_found: number
+  pages_accessible: number
+  content_retrieved: number
+  scraping_attempts: number
+  success_rate: number | null
+}
+
+export type DashboardFunnel = {
+  articles_found: number
+  pages_accessible: number
+  content_retrieved: number
+}
+
 export type DashboardSummary = {
   total_providers: number
   enabled_providers: number
@@ -9,6 +24,8 @@ export type DashboardSummary = {
   scraping_failed: number
   scraping_pending: number
   scraping_success_rate: number | null
+  timeseries: DashboardTimeSeriesPoint[]
+  funnel: DashboardFunnel
 }
 
 export type ProviderDashboardStats = {
@@ -25,6 +42,8 @@ export type ProviderDashboardStats = {
   scraping_success_rate: number | null
   last_collected_at: string | null
   latest_published_at: string | null
+  timeseries: DashboardTimeSeriesPoint[]
+  funnel: DashboardFunnel
 }
 
 export type DashboardProvider = {

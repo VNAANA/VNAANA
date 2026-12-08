@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DashboardAnalytics } from './DashboardAnalytics'
 import {
   DashboardApiError,
   getDashboardArticles,
@@ -220,29 +221,35 @@ export function ProviderOverview({
         <h2>Collection statistics</h2>
 
         {stats ? (
-          <div className={styles.statsGrid}>
-            <Stat label="Total articles" value={stats.total_articles} />
-            <Stat label="Last 7 days" value={stats.articles_last_7_days} />
-            <Stat label="Last 30 days" value={stats.articles_last_30_days} />
-            <Stat
-              label="Scraping success rate"
-              value={formatRate(stats.scraping_success_rate)}
+          <>
+            <div className={styles.statsGrid}>
+              <Stat label="Total articles" value={stats.total_articles} />
+              <Stat label="Last 7 days" value={stats.articles_last_7_days} />
+              <Stat label="Last 30 days" value={stats.articles_last_30_days} />
+              <Stat
+                label="Scraping success rate"
+                value={formatRate(stats.scraping_success_rate)}
+              />
+              <Stat
+                label="Scraping successful"
+                value={stats.scraping_successful}
+              />
+              <Stat label="Scraping failed" value={stats.scraping_failed} />
+              <Stat label="Scraping pending" value={stats.scraping_pending} />
+              <Stat
+                label="Last collected"
+                value={formatDate(stats.last_collected_at)}
+              />
+              <Stat
+                label="Latest published"
+                value={formatDate(stats.latest_published_at)}
+              />
+            </div>
+            <DashboardAnalytics
+              timeseries={stats.timeseries}
+              funnel={stats.funnel}
             />
-            <Stat
-              label="Scraping successful"
-              value={stats.scraping_successful}
-            />
-            <Stat label="Scraping failed" value={stats.scraping_failed} />
-            <Stat label="Scraping pending" value={stats.scraping_pending} />
-            <Stat
-              label="Last collected"
-              value={formatDate(stats.last_collected_at)}
-            />
-            <Stat
-              label="Latest published"
-              value={formatDate(stats.latest_published_at)}
-            />
-          </div>
+          </>
         ) : (
           <p className={styles.message}>
             No collection statistics are available for this provider.

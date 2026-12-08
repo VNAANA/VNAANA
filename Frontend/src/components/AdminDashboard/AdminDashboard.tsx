@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DashboardAnalytics } from './DashboardAnalytics'
 import {
   DashboardApiError,
   getDashboardArticles,
@@ -226,35 +227,47 @@ export function AdminDashboard({ token, checkingSession }: Props) {
             </div>
 
             {summary && (
-              <div className={styles.statsGrid}>
-                <StatCard
-                  label="Total providers"
-                  value={summary.total_providers}
-                  detail={`${summary.enabled_providers} enabled · ${summary.disabled_providers} disabled`}
+              <>
+                <div className={styles.statsGrid}>
+                  <StatCard
+                    label="Total providers"
+                    value={summary.total_providers}
+                    detail={`${summary.enabled_providers} enabled · ${summary.disabled_providers} disabled`}
+                  />
+
+                  <StatCard
+                    label="Total articles"
+                    value={summary.total_articles.toLocaleString()}
+                    detail={`${summary.articles_last_7_days.toLocaleString()} in the last 7 days`}
+                  />
+
+                  <StatCard
+                    label="Articles · 30 days"
+                    value={summary.articles_last_30_days.toLocaleString()}
+                  />
+
+                  <StatCard
+                    label="Scraping success rate"
+                    value={formatRate(summary.scraping_success_rate)}
+                    detail={`${summary.scraping_successful} successful`}
+                  />
+
+                  <StatCard
+                    label="Scraping failed"
+                    value={summary.scraping_failed}
+                  />
+
+                  <StatCard
+                    label="Scraping pending"
+                    value={summary.scraping_pending}
+                  />
+                </div>
+
+                <DashboardAnalytics
+                  timeseries={summary.timeseries}
+                  funnel={summary.funnel}
                 />
-                <StatCard
-                  label="Total articles"
-                  value={summary.total_articles.toLocaleString()}
-                  detail={`${summary.articles_last_7_days.toLocaleString()} in the last 7 days`}
-                />
-                <StatCard
-                  label="Articles · 30 days"
-                  value={summary.articles_last_30_days.toLocaleString()}
-                />
-                <StatCard
-                  label="Scraping success rate"
-                  value={formatRate(summary.scraping_success_rate)}
-                  detail={`${summary.scraping_successful} successful`}
-                />
-                <StatCard
-                  label="Scraping failed"
-                  value={summary.scraping_failed}
-                />
-                <StatCard
-                  label="Scraping pending"
-                  value={summary.scraping_pending}
-                />
-              </div>
+              </>
             )}
 
             {!summary && !loading && !error && (
