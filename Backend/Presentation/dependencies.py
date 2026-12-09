@@ -37,6 +37,7 @@ from Backend.Dal.repositories.tag_repository import (
 from Backend.Dal.repositories.user_repository import (
     UserRepository as DalUserRepository,
 )
+from Backend.Dal.repositories.weekly_summary_repository import WeeklySummaryRepository
 from Backend.database import get_db
 from Backend.Logic.ai_service import AIService
 from Backend.Logic.algorithm_service import AlgorithmService
@@ -52,6 +53,7 @@ from Backend.Logic.provider_service import ProviderService
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
+from Backend.Logic.weekly_summary_service import WeeklySummaryService
 
 # ---------------------------------------------------------------------------
 # Database
@@ -60,6 +62,15 @@ from Backend.Logic.user_service import UserService
 DbSession = Annotated[
     Session,
     Depends(get_db),
+]
+
+
+def get_weekly_summary_service(db: DbSession) -> WeeklySummaryService:
+    return WeeklySummaryService(WeeklySummaryRepository(db))
+
+
+WeeklySummaryServiceDep = Annotated[
+    WeeklySummaryService, Depends(get_weekly_summary_service)
 ]
 
 
