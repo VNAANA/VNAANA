@@ -1,4 +1,3 @@
-
 import type {
   DashboardFunnel,
   DashboardTimeSeriesPoint,
@@ -58,9 +57,7 @@ export function DashboardAnalytics({ timeseries, funnel }: Props) {
     )
     .join(' ')
 
-  const ratePoints = timeseries.filter(
-    (point) => point.success_rate !== null,
-  )
+  const ratePoints = timeseries.filter((point) => point.success_rate !== null)
 
   const ratePath = ratePoints
     .map((point, index) => {
@@ -171,7 +168,8 @@ export function DashboardAnalytics({ timeseries, funnel }: Props) {
                       className={styles.articlePoint}
                     >
                       <title>
-                        {formatDate(point.date)}: {formatNumber(point.articles_found)} articles
+                        {formatDate(point.date)}:{' '}
+                        {formatNumber(point.articles_found)} articles
                       </title>
                     </circle>
                   ))}
@@ -192,14 +190,21 @@ export function DashboardAnalytics({ timeseries, funnel }: Props) {
                         className={styles.ratePoint}
                       >
                         <title>
-                          {formatDate(point.date)}: {point.success_rate}% success
+                          {formatDate(point.date)}: {point.success_rate}%
+                          success
                         </title>
                       </circle>
                     )
                   })}
 
-                  {[0, Math.floor((timeseries.length - 1) / 2), timeseries.length - 1]
-                    .filter((value, index, array) => array.indexOf(value) === index)
+                  {[
+                    0,
+                    Math.floor((timeseries.length - 1) / 2),
+                    timeseries.length - 1,
+                  ]
+                    .filter(
+                      (value, index, array) => array.indexOf(value) === index,
+                    )
                     .map((index) => (
                       <text
                         key={timeseries[index].date}
@@ -233,7 +238,9 @@ export function DashboardAnalytics({ timeseries, funnel }: Props) {
             return (
               <div className={styles.funnelStage} key={stage.label}>
                 <div className={styles.funnelStageHeading}>
-                  <span>{index + 1}. {stage.label}</span>
+                  <span>
+                    {index + 1}. {stage.label}
+                  </span>
                   <strong>{formatNumber(stage.value)}</strong>
                 </div>
 
@@ -255,8 +262,8 @@ export function DashboardAnalytics({ timeseries, funnel }: Props) {
         </div>
 
         <p className={styles.funnelNote}>
-          HTTP accessibility is based on recorded 2xx response codes.
-          Content retrieved means non-empty extracted article content.
+          HTTP accessibility is based on recorded 2xx response codes. Content
+          retrieved means non-empty extracted article content.
         </p>
       </section>
     </div>

@@ -1,4 +1,3 @@
-
 .analyticsGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
