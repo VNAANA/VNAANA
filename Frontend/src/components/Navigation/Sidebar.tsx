@@ -4,7 +4,7 @@ import type { Account } from '../../utils/account'
 import { AccountAvatar } from '../AccountAvatar/AccountAvatar'
 import { Skeleton } from '../Skeleton/Skeleton'
 import { Logo } from './Logo'
-import { MAIN_PAGES } from './mainPages'
+import { MAIN_PAGES, scrollToTopIfOpen } from './mainPages'
 import type { MainPage } from './mainPages'
 import { SearchField } from './SearchField'
 import { TopicLinks } from './TopicLinks'
@@ -33,6 +33,7 @@ export function Sidebar({ account, checkingSession, current }: Props) {
                 href={href}
                 className={styles.navItem}
                 aria-current={label === current ? 'page' : undefined}
+                onClick={scrollToTopIfOpen}
               >
                 <Icon size={20} aria-hidden="true" />
                 {t.nav[label]}

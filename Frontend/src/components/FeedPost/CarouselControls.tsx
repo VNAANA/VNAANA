@@ -67,20 +67,3 @@ export function PartDots() {
     </span>
   )
 }
-
-type SegmentsProps = {
-  total: number
-  filled: number
-  className?: string
-}
-
-/* A row of bars on a dark background. Used by the briefing card. */
-export function Segments({ total, filled, className = '' }: SegmentsProps) {
-  return (
-    <span className={`${styles.segments} ${className}`} aria-hidden="true">
-      {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={styles.segment} data-on={i < filled} />
-      ))}
-    </span>
-  )
-}

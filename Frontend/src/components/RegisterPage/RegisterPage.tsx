@@ -13,10 +13,18 @@ import type { Language } from '../../utils/language'
 import { rememberRegisteredEmail } from '../../utils/registration'
 import { registerWithPassword } from '../../utils/accountAuth'
 
-type Field = 'firstName' | 'lastName' | 'email' | 'password' | 'confirmPassword'
+type TextField =
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'password'
+  | 'confirmPassword'
+type Field = TextField | 'language'
 type Errors = Partial<Record<Field, RegisterError>>
 /* Personalisation consent isn't asked here: onboarding asks every new user, the same as Google sign-ups. */
-type Form = Record<Field, string>
+type Form = Record<TextField, string>
+// Starts empty so the user has to pick a language themselves
+type LanguageChoice = Language | ''
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MIN_PASSWORD = 8
@@ -27,9 +35,10 @@ const FIELD_ORDER: Field[] = [
   'email',
   'password',
   'confirmPassword',
+  'language',
 ]
 
-function validate(form: Form): Errors {
+function validate(form: Form, language: LanguageChoice): Errors {
   const errors: Errors = {}
   if (!form.firstName.trim()) errors.firstName = 'firstNameMissing'
   if (!form.lastName.trim()) errors.lastName = 'lastNameMissing'
@@ -41,12 +50,14 @@ function validate(form: Form): Errors {
   if (!form.confirmPassword) errors.confirmPassword = 'confirmPasswordMissing'
   else if (form.confirmPassword !== form.password)
     errors.confirmPassword = 'passwordMismatch'
+  if (!language) errors.language = 'languageMissing'
   return errors
 }
 
 export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const { checkingSession } = auth
-  const { language, t } = useStrings()
+  const { t } = useStrings()
+  const [chosenLanguage, setChosenLanguage] = useState<LanguageChoice>('')
   const [form, setForm] = useState<Form>({
     firstName: '',
     lastName: '',
@@ -55,34 +66,40 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
     confirmPassword: '',
   })
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [notice, setNotice] = useState<LoginNotice | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const fieldRefs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({})
+  const fieldRefs = useRef<
+    Partial<Record<Field, HTMLInputElement | HTMLSelectElement | null>>
+  >({})
 
   useEffect(() => {
     headingRef.current?.focus()
   }, [])
 
-  const update = (field: Field, value: string) =>
+  const update = (field: TextField, value: string) =>
     setForm((current) => ({ ...current, [field]: value }))
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (submitting || checkingSession || auth.session) return
-    const found = validate(form)
+    const found = validate(form, chosenLanguage)
     setErrors(found)
     const first = FIELD_ORDER.find((field) => found[field])
-    if (first) {
-      fieldRefs.current[first]?.focus()
+    if (first || !chosenLanguage) {
+      if (first) fieldRefs.current[first]?.focus()
       return
     }
     setSubmitting(true)
     setNotice(null)
     const email = form.email.trim()
     try {
-      const { data, error } = await registerWithPassword({ ...form, language })
+      const { data, error } = await registerWithPassword({
+        ...form,
+        language: chosenLanguage,
+      })
       if (error) {
         if (
           error.code === 'user_already_exists' ||
@@ -115,9 +132,10 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
     if (!(await startGoogleSignIn())) setNotice('googleFailed')
   }
 
-  const setRef = (field: Field) => (element: HTMLInputElement | null) => {
-    fieldRefs.current[field] = element
-  }
+  const setRef =
+    (field: Field) => (element: HTMLInputElement | HTMLSelectElement | null) => {
+      fieldRefs.current[field] = element
+    }
 
   const describedBy = (field: Field, hint?: string) =>
     [hint, errors[field] && `register-${field}-error`]
@@ -135,8 +153,28 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
     )
   }
 
+  // Eye toggle inside a password field; each field reveals on its own
+  const revealButton = (
+    shown: boolean,
+    setShown: (update: (value: boolean) => boolean) => void,
+  ) => (
+    <button
+      type="button"
+      className={styles.reveal}
+      onClick={() => setShown((value) => !value)}
+      aria-label={shown ? t.login.hidePassword : t.login.showPassword}
+      aria-pressed={shown}
+    >
+      {shown ? (
+        <Eye size={20} aria-hidden="true" />
+      ) : (
+        <EyeOff size={20} aria-hidden="true" />
+      )}
+    </button>
+  )
+
   const textField = (
-    field: Exclude<Field, 'password' | 'confirmPassword'>,
+    field: Exclude<TextField, 'password' | 'confirmPassword'>,
     label: string,
     autoComplete: string,
     type = 'text',
@@ -207,21 +245,7 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
                     'register-password-hint',
                   )}
                 />
-                <button
-                  type="button"
-                  className={styles.reveal}
-                  onClick={() => setShowPassword((value) => !value)}
-                  aria-label={
-                    showPassword ? t.login.hidePassword : t.login.showPassword
-                  }
-                  aria-pressed={showPassword}
-                >
-                  {showPassword ? (
-                    <Eye size={20} aria-hidden="true" />
-                  ) : (
-                    <EyeOff size={20} aria-hidden="true" />
-                  )}
-                </button>
+                {revealButton(showPassword, setShowPassword)}
               </div>
               <p id="register-password-hint" className={styles.hint}>
                 {t.register.passwordHint}
@@ -236,19 +260,22 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
               >
                 {t.register.confirmPassword}
               </label>
-              <input
-                ref={setRef('confirmPassword')}
-                id="register-confirmPassword"
-                className={styles.input}
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                value={form.confirmPassword}
-                onChange={(event) =>
-                  update('confirmPassword', event.target.value)
-                }
-                aria-invalid={errors.confirmPassword ? true : undefined}
-                aria-describedby={describedBy('confirmPassword')}
-              />
+              <div className={styles.passwordWrap}>
+                <input
+                  ref={setRef('confirmPassword')}
+                  id="register-confirmPassword"
+                  className={styles.input}
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={form.confirmPassword}
+                  onChange={(event) =>
+                    update('confirmPassword', event.target.value)
+                  }
+                  aria-invalid={errors.confirmPassword ? true : undefined}
+                  aria-describedby={describedBy('confirmPassword')}
+                />
+                {revealButton(showConfirmPassword, setShowConfirmPassword)}
+              </div>
               {errorText('confirmPassword')}
             </div>
 
@@ -257,14 +284,26 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 {t.register.language}
               </label>
               <select
+                ref={setRef('language')}
                 id="register-language"
                 className={styles.select}
-                value={language}
-                onChange={(event) =>
-                  void setLanguage(event.target.value as Language)
-                }
-                aria-describedby="register-language-hint"
+                value={chosenLanguage}
+                onChange={(event) => {
+                  const next = event.target.value as Language
+                  setChosenLanguage(next)
+                  setErrors((current) => ({ ...current, language: undefined }))
+                  void setLanguage(next)
+                }}
+                required
+                aria-invalid={errors.language ? true : undefined}
+                aria-describedby={describedBy(
+                  'language',
+                  'register-language-hint',
+                )}
               >
+                <option value="" disabled>
+                  {t.register.languagePlaceholder}
+                </option>
                 {/* Each language is named in itself, so it can be found whatever is selected */}
                 <option value="en" lang="en">
                   English
@@ -276,6 +315,7 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
               <p id="register-language-hint" className={styles.hint}>
                 {t.register.languageHint}
               </p>
+              {errorText('language')}
             </div>
 
             <button

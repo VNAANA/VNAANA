@@ -83,10 +83,18 @@ test('the post can ask Nova about the story', () => {
   assert.equal(item.article.novaStory.storyId, 'story-1')
 })
 
-test('the post keeps the card\'s tags and domestic / international icon', () => {
+test('the post keeps the card\'s tags, Domestic / International included', () => {
   const item = explore.toExploreItem(apiStory())
   assert.deepEqual(item.article.tags, item.tags)
-  assert.equal(item.article.scope, 'domestic')
+  assert.deepEqual(item.tags, ['Climate', 'Domestic'])
+})
+
+test('Domestic / International is kept on top of the 3 most relevant subject tags', () => {
+  const tag = (id, name) => ({ tag: { id, name }, relevance_score: 0.5 })
+  const story = apiStory({
+    tags: [tag('1', 'Climate'), tag('2', 'Politics'), tag('3', 'Economy'), tag('4', 'Health'), tag('5', 'International')],
+  })
+  assert.deepEqual(explore.toExploreItem(story).tags, ['Climate', 'Politics', 'Economy', 'International'])
 })
 
 test('the reader goes through the stories in the grid\'s order', () => {

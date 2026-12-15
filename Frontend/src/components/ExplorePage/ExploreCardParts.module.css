@@ -32,6 +32,27 @@
   color: var(--ink);
 }
 
+/* "+3" after the publisher: how many other sources the story has */
+.sources {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.6;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+
+.sources svg {
+  flex: none;
+}
+
 .tags {
   display: flex;
   flex-wrap: wrap;
@@ -41,25 +62,17 @@
   list-style: none;
 }
 
-/* Non-interactive pill. White, so it reads on both white cards and coloured text tiles. */
+/* Non-interactive round icon chip. White, so it reads on both white cards and coloured text tiles. */
 .tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 2px 9px;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--surface);
   color: var(--ink);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.tag svg {
-  flex: none;
 }
 
 @container explore (max-width: 559.98px) {
@@ -68,7 +81,7 @@
   }
 
   .tag {
-    padding: 1px 7px;
-    font-size: 11px;
+    width: 22px;
+    height: 22px;
   }
 }

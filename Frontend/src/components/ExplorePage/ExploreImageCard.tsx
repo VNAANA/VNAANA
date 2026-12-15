@@ -2,7 +2,6 @@ import { MapPin } from 'lucide-react'
 import { useStrings } from '../../hooks/useStrings'
 import type { ExploreItem } from '../../utils/explore'
 import { topicColorStyle } from '../../utils/topicColors'
-import { ScopeIcon } from '../ScopeIcon/ScopeIcon'
 import { CardLink, CardMeta, CardTags } from './ExploreCardParts'
 import styles from './ExploreImageCard.module.css'
 
@@ -27,7 +26,6 @@ export function ExploreImageCard({ item, imageHeight, onImageError }: Props) {
         loading="lazy"
         onError={onImageError}
       />
-      <ScopeIcon scope={item.scope} className={styles.scope} />
       <div className={styles.body}>
         {(item.topic || item.location) && (
           <p className={styles.tags}>

@@ -18,6 +18,20 @@
   }
 }
 
+/*
+ * Laptops with a short screen: the carousel takes the height that is left
+ * after the top bar, dots and buttons (~230px with the slide's padding), so
+ * the whole post fits on the screen. tokens.css narrows the feed column by
+ * the same ratio, so the post gets smaller instead of squashed.
+ * Comes after the rule above so it also caps narrow feeds.
+ * --post-room: the screen height the post's slide gets (less in the Explore reader, under its bar).
+ */
+@media (min-width: 820px) and (max-height: 860px) {
+  .carousel {
+    --parts-h: clamp(340px, calc(var(--post-room, 100dvh) - 230px), 540px);
+  }
+}
+
 /* "Translating…" / "Couldn't be translated" under the top bar; hidden when empty */
 .translationNotice {
   display: flex;
@@ -93,34 +107,4 @@
 
 .post:focus-visible {
   outline-offset: 3px;
-}
-
-/* The small row that replaces a post after "Not interested" */
-.hidden {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 8px 6px 20px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-ui);
-  background: var(--surface);
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.hidden strong {
-  color: var(--ink);
-}
-
-.undo {
-  min-height: var(--tap);
-  padding: 0 18px;
-  border-radius: var(--radius-pill);
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.undo:hover {
-  background: var(--foryou-bg);
 }

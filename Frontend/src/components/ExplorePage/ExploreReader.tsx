@@ -28,7 +28,7 @@ type Props = {
 /* The story being read now and its post, so closing can shrink the post back into its card. */
 export type ReaderPosition = () => { storyId: string; post: HTMLElement | null }
 
-// The reader doesn't keep track of opened posts (that is only the For You briefing).
+// The reader doesn't keep track of opened posts.
 const ignoreOpened = () => {}
 
 /*

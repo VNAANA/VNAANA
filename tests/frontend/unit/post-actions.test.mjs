@@ -24,8 +24,8 @@ before(async () => {
 
 after(async () => { await server?.close() })
 
-test('like, dislike, not interested and save need an account', () => {
-  for (const kind of ['like', 'dislike', 'notInterested', 'save']) {
+test('like, dislike and save need an account', () => {
+  for (const kind of ['like', 'dislike', 'save']) {
     assert.ok(reactionBar.ACCOUNT_ACTIONS.includes(kind), `${kind} should need an account`)
   }
 })
@@ -34,8 +34,8 @@ test('share works without an account', () => {
   assert.equal(reactionBar.ACCOUNT_ACTIONS.includes('share'), false)
 })
 
-test('like, dislike and not interested also need personalisation consent', () => {
-  assert.deepEqual([...reactionBar.PERSONALISATION_ACTIONS].sort(), ['dislike', 'like', 'notInterested'])
+test('like and dislike also need personalisation consent', () => {
+  assert.deepEqual([...reactionBar.PERSONALISATION_ACTIONS].sort(), ['dislike', 'like'])
 })
 
 test('save and share work after denying personalisation', () => {

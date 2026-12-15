@@ -37,6 +37,11 @@
   color: var(--accent);
 }
 
+/* Dislike: pressed, the crossed-out heart turns solid and dark instead of blue */
+.dark[aria-pressed='true'] {
+  color: var(--ink);
+}
+
 /* ---------- Ask Nova ---------- */
 
 .ask {

@@ -5,7 +5,7 @@
  * lead article (the primary one). The description is on the post's first part,
  * the story summary on the "Why it matters" part.
  */
-import type { Article, Coverage, FeedReason, NewsScope } from '../types'
+import type { Article, Coverage, FeedReason } from '../types'
 import { apiUrl } from './api'
 import { isLanguage } from './language'
 import { supabase } from './supabase'
@@ -204,7 +204,6 @@ export function toArticle(
     author: lead?.author ?? undefined,
     publishedAt: storyDate(story),
     tags: storyTagNames(story),
-    scope: storyScope(story),
     feedReason,
     ...(isLanguage(story.translated_into)
       ? { translatedInto: story.translated_into }
@@ -296,29 +295,21 @@ export function storySummary(story: ApiStory): string[] {
 }
 
 /* When a story first went out; stories that were never published use their last update. */
-// Tags that say where the news is from. They become an icon instead of a pill.
-const SCOPE_TAGS = new Map<string, NewsScope>([
-  ['domestic', 'domestic'],
-  ['international', 'international'],
-])
+// Tags that say where the news is from. Shown like every other tag, but not
+// counted in MAX_TAGS, so a story's Domestic / International label is never cut off.
+const SCOPE_TAGS = new Set(['domestic', 'international'])
 
-const scopeOf = (name: string) => SCOPE_TAGS.get(name.trim().toLowerCase())
+const isScopeTag = (name: string) => SCOPE_TAGS.has(name.trim().toLowerCase())
 
-/* The story's most relevant tag names (the backend sends them most relevant first), without Domestic / International. */
+/*
+ * The story's tag names, most relevant first (the backend's order): at most
+ * MAX_TAGS subject tags, plus Domestic / International.
+ */
 export function storyTagNames(story: ApiStory): string[] {
+  let subjects = 0
   return story.tags
-    .filter((link) => !scopeOf(link.tag.name))
-    .slice(0, MAX_TAGS)
+    .filter((link) => isScopeTag(link.tag.name) || subjects++ < MAX_TAGS)
     .map((link) => link.tag.name)
-}
-
-/* Domestic or international, from the most relevant of those two tags. */
-export function storyScope(story: ApiStory): NewsScope | undefined {
-  for (const link of story.tags) {
-    const scope = scopeOf(link.tag.name)
-    if (scope) return scope
-  }
-  return undefined
 }
 
 export function storyDate(story: ApiStory) {

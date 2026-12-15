@@ -217,6 +217,62 @@
   font-size: 14px;
 }
 
+/*
+ * "Check your email": right after registering, or when logging in to an
+ * account that isn't confirmed yet. Sits above the form so it can't be missed.
+ */
+.checkEmail {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-ui);
+  background: var(--foryou-bg);
+  color: var(--foryou-ink);
+}
+
+.checkEmail:focus {
+  outline: none;
+}
+
+.checkEmail:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.checkEmailIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+}
+
+.checkEmailTitle {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.checkEmailText {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.checkEmailHint {
+  margin-top: 6px;
+  font-size: var(--text-meta);
+  color: var(--body);
+}
+
 .signUp {
   margin-top: 20px;
   text-align: center;

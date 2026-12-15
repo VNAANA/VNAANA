@@ -10,7 +10,7 @@
   --surface-2: #f8f9fb; /* inner panels (Why / Read more) */
 
   /* Text & lines */
-  --ink: #0e1116; /* main text, dark buttons, briefing card */
+  --ink: #0e1116; /* main text, dark buttons and cards */
   --body: #374151; /* summaries */
   --muted: #4b5563; /* meta text */
   --line: #e3e6eb; /* borders, dividers */
@@ -45,9 +45,8 @@
   --error: #b42318;
   --error-bg: #fdecea; /* disliked topic chips */
 
-  /* Dark surfaces (briefing card) */
+  /* Dark surfaces (the source card in Read more) */
   --on-dark-muted: #c7cbd4;
-  --seg-off: #3a3f4a;
 
   /* Shape */
   --radius-card: 22px;
@@ -59,8 +58,14 @@
   --font-display: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif;
   --font-body: 'Instrument Sans', 'Segoe UI', system-ui, sans-serif;
 
-  --text-headline: 30px; /* headline in a post */
-  --text-summary: 17px; /* summary in a post */
+  --text-headline: 30px; /* page headings (login, register) */
+  /* Post part 1. Phones use the compact sizes; a headline of 4+ lines drops one step. */
+  --text-post-headline: 34px;
+  --text-post-headline-long: 30px;
+  --text-post-summary: 15px;
+  --text-post-headline-compact: 30px;
+  --text-post-headline-compact-long: 26px;
+  --text-post-summary-compact: 14px;
   --text-meta: 13px; /* meta text */
 
   /* Sizing */
@@ -72,4 +77,15 @@
   --shadow-card:
     0 1px 2px rgba(14, 17, 22, 0.05), 0 4px 16px rgba(14, 17, 22, 0.05);
   --focus: var(--accent);
+}
+
+/*
+ * Laptops with a short screen: the feed column narrows along with the post's
+ * carousel height (FeedPost.module.css), keeping the 680 × 540 proportions,
+ * so a post is a smaller version of itself rather than a squashed one.
+ */
+@media (min-width: 820px) and (max-height: 860px) {
+  :root {
+    --feed-w: clamp(540px, calc((100dvh - 230px) * 1.26), 680px);
+  }
 }
