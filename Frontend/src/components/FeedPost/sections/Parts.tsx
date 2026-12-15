@@ -1,4 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type { RefObject } from 'react'
 import {
   ChevronDown,
@@ -7,8 +14,14 @@ import {
   Info,
   Layers,
 } from 'lucide-react'
-import { useCoverage } from '../../../hooks/useCoverage'
 import { useStrings } from '../../../hooks/useStrings'
+import {
+  attributedSummary,
+  paragraphPublishers,
+  publisherAccent,
+  summaryHeading,
+  uniqueLinkedPublishers,
+} from '../../../utils/summaryAttribution'
 import { NovaChatLog, NovaComposer } from '../NovaChat'
 import { usePost } from '../PostContext'
 import styles from './Parts.module.css'
@@ -186,28 +199,117 @@ export function WhatHappenedPart() {
   )
 }
 
+function SummaryNote({ marked = false }: { marked?: boolean }) {
+  const {
+    article: { aiNote },
+    coverage,
+  } = usePost()
+  const { t } = useStrings()
+  const linked = aiNote.singlePublisher
+    ? [aiNote.singlePublisher]
+    : coverage.status === 'loaded'
+      ? uniqueLinkedPublishers(coverage.publishers).map(({ name }) => name)
+      : []
+  return (
+    <div className={`${styles.aiNote} ${styles.summaryInfo}`}>
+      {linked.length > 0 && (
+        <p className={styles.linkedPublishers}>
+          <strong>{t.post.why.linkedPublishers}</strong> {linked.join(' · ')}
+        </p>
+      )}
+      <details>
+        <summary>
+          <span>{t.post.why.aiSummary(aiNote.sourceCount)}</span>
+          <Info size={16} aria-hidden="true" />
+          <span className="sr-only">{t.post.why.summaryInfo}</span>
+        </summary>
+        <p>
+          {marked && <>{t.post.why.attributed} </>}
+          {aiNote.uncertainty ?? t.post.why.notCompared}
+        </p>
+      </details>
+    </div>
+  )
+}
+
 export function WhyPart() {
-  const { article } = usePost()
+  const { article, coverage } = usePost()
   const { t } = useStrings()
   const { why, whySummary, aiNote } = article
   const uncertainty = aiNote.uncertainty ?? t.post.why.notCompared
 
   // No structured analysis, but the story has a summary (or its translation): show it.
   if (!why && whySummary) {
+    const paragraphs = attributedSummary(
+      whySummary,
+      coverage.status === 'loaded' ? coverage.publishers : [],
+      !!article.translatedInto,
+    )
+    const marked = paragraphs.some((spans) =>
+      spans.some(({ publishers }) => publishers),
+    )
+    const headings = whySummary.map((_, i) =>
+      summaryHeading(whySummary, i, !!article.translatedInto),
+    )
     return (
       <div className={styles.part}>
         <p className={styles.eyebrow}>{t.post.parts.why}</p>
         <div className={styles.articleBody}>
-          {whySummary.map((paragraph, i) => (
-            <p key={i}>{paragraph}</p>
-          ))}
+          {paragraphs.map((spans, i) => {
+            const heading = headings[i]
+            if (heading)
+              return (
+                <h3 className={styles.summaryTopic} key={i}>
+                  {heading}
+                </h3>
+              )
+
+            const publishers = paragraphPublishers(spans)
+            if (publishers)
+              return (
+                <div
+                  className={styles.sourceContribution}
+                  style={{
+                    borderInlineStartColor: publisherAccent(publishers),
+                  }}
+                  key={i}
+                >
+                  <span className={styles.contributionPublisher}>
+                    {publishers.join(' · ')}
+                  </span>
+                  <p>{spans[0].text}</p>
+                </div>
+              )
+
+            return (
+              <p key={i}>
+                {/* Keep attribution inline so nearby qualifications stay in the same paragraph. */}
+                {spans.map(({ text, publishers, cues }, j) => {
+                  if (!publishers || !cues)
+                    return <Fragment key={j}>{text}</Fragment>
+                  const accent = publisherAccent(publishers)
+                  return (
+                    <Fragment key={j}>
+                      {cues.map(({ start, end }, k) => (
+                        <Fragment key={start}>
+                          {text.slice(cues[k - 1]?.end ?? 0, start)}
+                          <span
+                            className={styles.sourceCue}
+                            style={{ textDecorationColor: accent }}
+                          >
+                            {text.slice(start, end)}
+                          </span>
+                        </Fragment>
+                      ))}
+                      {text.slice(cues.at(-1)?.end)}
+                    </Fragment>
+                  )
+                })}
+              </p>
+            )
+          })}
         </div>
-        <p className={styles.aiNote}>
-          <Info size={16} aria-hidden="true" />
-          <span>
-            {t.post.why.aiSummary(aiNote.sourceCount)} · {uncertainty}
-          </span>
-        </p>
+        <SummaryNote marked={marked} />
       </div>
     )
   }
@@ -250,12 +352,7 @@ export function WhyPart() {
       <p className={styles.background}>
         <strong>{t.post.why.background}</strong> {why.background}
       </p>
-      <p className={styles.aiNote}>
-        <Info size={16} aria-hidden="true" />
-        <span>
-          {t.post.why.aiSummary(aiNote.sourceCount)} · {uncertainty}
-        </span>
-      </p>
+      <SummaryNote />
     </div>
   )
 }
@@ -289,15 +386,9 @@ export function ContextPart() {
  * doesn't ask for every post's articles.
  */
 function MoreCoverage() {
-  const { article, carousel } = usePost()
+  const { article, coverage } = usePost()
   const { t } = useStrings()
-  const { otherSources, url } = article.readMore
-  const coverage = useCoverage(
-    article.id,
-    url,
-    otherSources,
-    carousel.index > 0,
-  )
+  const { otherSources } = article.readMore
   if (otherSources === 0) return null
   // The count from the story card, until the list itself is known.
   const count =

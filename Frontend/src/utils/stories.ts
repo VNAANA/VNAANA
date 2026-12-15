@@ -181,7 +181,7 @@ export function toArticle(
   const whySummary = storySummary(story)
   const context = toParagraphs(story.context)
   const imageUrl = story.img_url?.trim() || lead?.img_url?.trim()
-  const publisherName = lead?.provider.name ?? 'VNAANA'
+  const publisherName = lead?.provider?.name ?? 'VNAANA'
   // Nova reads the story's linked articles on the backend. Only the lead
   // article's publisher is known here, so other sources show their domain.
   const leadUrl = lead?.canonical_url.trim()
@@ -199,7 +199,7 @@ export function toArticle(
     publisher: {
       name: publisherName,
       initials: initials(publisherName),
-      verified: lead?.provider.reliability_status === 'verified',
+      verified: lead?.provider?.reliability_status === 'verified',
     },
     author: lead?.author ?? undefined,
     publishedAt: storyDate(story),
@@ -213,7 +213,12 @@ export function toArticle(
     summary: shorten(description),
     context: context.length > 0 ? context : undefined,
     ...(whySummary.length > 0 ? { whySummary } : {}),
-    aiNote: { sourceCount: Math.max(1, story.articles_count) },
+    aiNote: {
+      sourceCount: Math.max(1, story.articles_count),
+      ...(story.articles_count === 1 && lead?.provider?.name.trim()
+        ? { singlePublisher: lead.provider.name.trim() }
+        : {}),
+    },
     readMore: {
       url: lead?.canonical_url ?? '',
       readMinutes: readMinutes(story.context),
@@ -224,6 +229,7 @@ export function toArticle(
 
 /* The parts of the backend's StoryArticlesPageRead response that the app uses. */
 type ApiStoryArticles = {
+  articles_count?: number
   articles: {
     is_primary: boolean
     article: {
@@ -231,7 +237,7 @@ type ApiStoryArticles = {
       title: string
       canonical_url: string
       published_at: string | null
-      provider: { name: string }
+      provider: { id?: string; name: string } | null
     }
   }[]
 }
@@ -248,7 +254,7 @@ export async function fetchCoverage(
   storyId: string,
   leadUrl: string,
   signal?: AbortSignal,
-): Promise<Coverage[]> {
+) {
   const response = await fetch(
     apiUrl(
       `/stories/${encodeURIComponent(storyId)}/articles?limit=${MAX_COVERAGE + 1}`,
@@ -256,7 +262,20 @@ export async function fetchCoverage(
     { signal },
   )
   if (!response.ok) throw new Error('Story articles request failed')
-  return toCoverage(await response.json(), leadUrl)
+  const page: ApiStoryArticles = await response.json()
+  const complete =
+    page.articles.length === page.articles_count &&
+    new Set(page.articles.map(({ article }) => article.id)).size ===
+      page.articles.length
+  return {
+    items: toCoverage(page, leadUrl),
+    publishers: complete
+      ? page.articles.map(({ article }) => ({
+          id: article.provider?.id ?? '',
+          name: article.provider?.name ?? '',
+        }))
+      : [],
+  }
 }
 
 export function toCoverage(
@@ -275,7 +294,7 @@ export function toCoverage(
       id: article.id,
       title: htmlToText(article.title),
       url: article.canonical_url.trim(),
-      publisher: article.provider.name,
+      publisher: article.provider?.name ?? '',
       ...(article.published_at
         ? { publishedAt: new Date(article.published_at) }
         : {}),

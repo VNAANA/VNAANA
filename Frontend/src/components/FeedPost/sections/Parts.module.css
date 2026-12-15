@@ -236,6 +236,32 @@
   color: var(--accent);
 }
 
+.summaryInfo {
+  display: block;
+}
+
+.summaryInfo summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.summaryInfo summary::-webkit-details-marker {
+  display: none;
+}
+
+.summaryInfo p {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.linkedPublishers {
+  color: var(--body);
+}
+
 /* ---------- Read more + Ask Nova chat ---------- */
 
 /* Scroll area on top, chat composer pinned at the bottom */
@@ -381,4 +407,36 @@
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
+}
+
+.summaryTopic {
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.sourceContribution {
+  border-inline-start: 4px solid;
+  padding: 8px 12px;
+  border-radius: 0 6px 6px 0;
+  background: var(--line);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.contributionPublisher {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.85em;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.sourceCue {
+  font-weight: 700;
+  text-decoration-line: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.17em;
 }

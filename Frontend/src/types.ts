@@ -52,7 +52,11 @@ export type Article = {
     background: string
   }
   /** Without an uncertainty, the post says Nova hasn't compared sources yet. */
-  aiNote: { sourceCount: number; uncertainty?: string }
+  aiNote: {
+    sourceCount: number
+    uncertainty?: string
+    singlePublisher?: string
+  }
   readMore: {
     url: string
     readMinutes?: number

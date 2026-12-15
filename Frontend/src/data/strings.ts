@@ -321,7 +321,11 @@ const en = {
         `The full text isn’t available here yet. Read it on ${publisher}.`,
       background: 'Background:',
       aiSummary: (sources: number) =>
-        `AI summary from ${plural(sources, 'source', 'sources')}`,
+        `AI summary · ${plural(sources, 'linked article', 'linked articles')}`,
+      summaryInfo: 'About this AI summary',
+      linkedPublishers: 'Linked publishers:',
+      attributed:
+        'Publisher labels and accents reflect explicit attribution in this summary. They do not imply independent confirmation.',
       notCompared: 'Nova hasn’t compared this article with other sources yet.',
     },
     readMore: {
@@ -649,7 +653,7 @@ const nl: Strings = {
     },
     parts: {
       whatHappened: 'Wat er gebeurde',
-      why: 'Waarom het ertoe doet',
+      why: 'AI-samenvatting',
       context: 'Achtergrond',
       readMore: 'Lees meer',
     },
@@ -680,7 +684,11 @@ const nl: Strings = {
         `De volledige tekst is hier nog niet beschikbaar. Lees het op ${publisher}.`,
       background: 'Achtergrond:',
       aiSummary: (sources) =>
-        `AI-samenvatting uit ${plural(sources, 'bron', 'bronnen')}`,
+        `AI-samenvatting · ${plural(sources, 'gekoppeld artikel', 'gekoppelde artikelen')}`,
+      summaryInfo: 'Over deze AI-samenvatting',
+      linkedPublishers: 'Gekoppelde uitgevers:',
+      attributed:
+        'Uitgeverslabels en accenten volgen de expliciete bronvermelding in deze samenvatting. Ze betekenen geen onafhankelijke bevestiging.',
       notCompared:
         'Nova heeft dit artikel nog niet met andere bronnen vergeleken.',
     },
