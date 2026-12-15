@@ -114,8 +114,6 @@ const en = {
   },
   /** The onboarding pop-up's two slides: consentPrompt, then topicPrefs */
   onboarding: {
-    /** e.g. "Step 1 of 2" */
-    step: (step: number, total: number) => `Step ${step} of ${total}`,
     back: 'Back',
   },
   /** Onboarding slide 1: Accept or Deny personalisation */
@@ -478,7 +476,6 @@ const nl: Strings = {
     },
   },
   onboarding: {
-    step: (step, total) => `Stap ${step} van ${total}`,
     back: 'Terug',
   },
   consentPrompt: {

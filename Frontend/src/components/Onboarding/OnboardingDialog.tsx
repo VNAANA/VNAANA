@@ -11,14 +11,15 @@ import type { TopicLists } from '../TopicPreferences/TopicPreferencesEditor'
 import styles from './Onboarding.module.css'
 
 type Step = 'consent' | 'topics'
-const STEPS: Step[] = ['consent', 'topics']
 
 /*
  * The onboarding pop-up, shown by App while the profile's onboarding is not
  * completed. Two slides, always starting at the first:
  * 1. Consent: Accept (For You is personalised) or Deny (it stays anonymous,
- *    like signed out). Saved straight away (PUT /users/{id}/consent), then on
- *    to the topics. Changeable later on the profile page.
+ *    like signed out). Saved straight away (PUT /users/{id}/consent).
+ *    Accept goes on to the topics; Deny skips them and completes onboarding,
+ *    since topics aren't used without personalisation. Changeable later on
+ *    the profile page.
  * 2. Topics: up to 3 liked and 3 disliked. Save stores them and completes
  *    onboarding; "Skip for now" only completes it. Back returns to slide 1.
  *    The topics can't be changed afterwards.
@@ -77,10 +78,13 @@ export function OnboardingDialog() {
     setStep(next)
   }
 
+  // Deny skips the topics: without personalisation they wouldn't be used,
+  // so onboarding is completed straight away and App removes this pop-up.
   const answer = (consent: boolean) =>
     run(consent ? 'accept' : 'deny', async () => {
       await setConsent(consent)
-      go('topics')
+      if (consent) go('topics')
+      else await finishOnboarding()
     })
 
   // Either way onboarding is completed; App then removes this pop-up.
@@ -93,7 +97,6 @@ export function OnboardingDialog() {
 
   const titleId = `onboarding-${step}-title`
   const introId = `onboarding-${step}-intro`
-  const stepNumber = STEPS.indexOf(step) + 1
 
   return (
     <dialog
@@ -108,17 +111,6 @@ export function OnboardingDialog() {
         if (step === 'topics') void skip()
       }}
     >
-      <div className={styles.progress}>
-        <p className={styles.stepLabel}>
-          {t.onboarding.step(stepNumber, STEPS.length)}
-        </p>
-        <ol className={styles.dots} aria-hidden="true">
-          {STEPS.map((id) => (
-            <li key={id} data-current={id === step || undefined} />
-          ))}
-        </ol>
-      </div>
-
       {step === 'consent' ? (
         <>
           <h2
