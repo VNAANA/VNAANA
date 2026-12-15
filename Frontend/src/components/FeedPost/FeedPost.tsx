@@ -26,6 +26,9 @@ import { usePostTranslation } from './usePostTranslation'
 import type { TranslationStatus } from './usePostTranslation'
 import styles from './FeedPost.module.css'
 
+// Same breakpoint as the phone layout in the CSS.
+const PHONE_QUERY = '(max-width: 819.98px)'
+
 type Props = {
   article: Article
   /** Called when the user opens the article (moves past part 1, reads more or asks Nova). */
@@ -93,12 +96,14 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
   const [composerFocusRequest, setComposerFocusRequest] = useState(0)
   const postRef = useRef<HTMLElement>(null)
 
-  // Every Ask Nova button in the post leads here: go to the chat part,
-  // focus its input, and send the question if there is one.
+  // Every Ask Nova button in the post leads here: go to the chat part and
+  // send the question if there is one. Larger screens also focus the input;
+  // phones don't, so the keyboard only opens once the reader taps the input.
   const askNova = (question?: string) => {
     onOpened(article.id)
     carousel.goTo(parts.indexOf('readMore'))
-    setComposerFocusRequest((n) => n + 1)
+    if (!window.matchMedia(PHONE_QUERY).matches)
+      setComposerFocusRequest((n) => n + 1)
     if (question) void chat.send(question)
   }
 

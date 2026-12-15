@@ -100,45 +100,70 @@ function sourceDomain(url: string): string {
 // Room left between the input and the top of the on-screen keyboard.
 const KEYBOARD_GAP_PX = 12
 
-/* The nearest ancestor that scrolls (the feed or the Explore reader). */
-function scrollParent(element: HTMLElement): HTMLElement | null {
+// After focus, check again at these moments (ms): the keyboard slides in and
+// Ask Nova's carousel move (0.35s) settle at slightly different times.
+const REVEAL_CHECKS_MS = [120, 400, 800, 1300]
+
+/* Every ancestor that can scroll up and down, nearest first (part, feed or Explore reader, page). */
+function scrollParents(element: HTMLElement): HTMLElement[] {
+  const found: HTMLElement[] = []
   for (let node = element.parentElement; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node)
     if (
       (overflowY === 'auto' || overflowY === 'scroll') &&
       node.scrollHeight > node.clientHeight
     )
-      return node
+      found.push(node)
   }
-  return null
+  if (document.scrollingElement instanceof HTMLElement)
+    found.push(document.scrollingElement)
+  return found
+}
+
+/* How far the input's bottom (plus a small gap) reaches below what is visible. */
+function keyboardOverlap(input: HTMLElement): number {
+  const viewport = window.visualViewport
+  const visibleBottom = viewport
+    ? viewport.offsetTop + viewport.height
+    : window.innerHeight
+  return input.getBoundingClientRect().bottom + KEYBOARD_GAP_PX - visibleBottom
 }
 
 /*
  * Phones: while the input has focus, keep it above the on-screen keyboard.
- * The keyboard opens a moment after focus and changes the visual viewport,
- * so the check runs again on every viewport resize. While typing, the feed
- * stops snapping (html[data-typing], global.css), or it would pull the post
- * back to its top and the input under the keyboard again.
+ *
+ * Tapping the input lets the browser move it into view itself, but focus
+ * from Ask Nova (which also slides the carousel to the chat) doesn't, so this
+ * must do it alone. The keyboard opens a moment after focus and changes the
+ * visual viewport, so it checks on every viewport resize and a few times
+ * after focus. Each check scrolls the nearest scroll area as far as it can,
+ * then the next one out, until the input is above the keyboard.
+ *
+ * While typing, the feed stops snapping (html[data-typing], global.css), or it
+ * would pull the post back to its top and the input under the keyboard again.
  */
 function useKeepAboveKeyboard(inputRef: RefObject<HTMLInputElement | null>) {
   useEffect(() => {
     const input = inputRef.current
     if (!input) return
     const viewport = window.visualViewport
-    let timer = 0
+    let timers: number[] = []
 
+    const check = () => {
+      if (document.activeElement !== input) return
+      for (const area of scrollParents(input)) {
+        const overlap = keyboardOverlap(input)
+        if (overlap <= 0) return
+        area.scrollTop += overlap
+      }
+    }
+    const clearChecks = () => {
+      timers.forEach((timer) => window.clearTimeout(timer))
+      timers = []
+    }
     const reveal = () => {
-      window.clearTimeout(timer)
-      timer = window.setTimeout(() => {
-        if (document.activeElement !== input) return
-        const visibleBottom = viewport
-          ? viewport.offsetTop + viewport.height
-          : window.innerHeight
-        const overlap =
-          input.getBoundingClientRect().bottom + KEYBOARD_GAP_PX - visibleBottom
-        if (overlap > 0)
-          scrollParent(input)?.scrollBy({ top: overlap, behavior: 'smooth' })
-      }, 120)
+      clearChecks()
+      timers = REVEAL_CHECKS_MS.map((ms) => window.setTimeout(check, ms))
     }
     const onFocus = () => {
       document.documentElement.dataset.typing = ''
@@ -146,7 +171,7 @@ function useKeepAboveKeyboard(inputRef: RefObject<HTMLInputElement | null>) {
       reveal()
     }
     const onBlur = () => {
-      window.clearTimeout(timer)
+      clearChecks()
       viewport?.removeEventListener('resize', reveal)
       delete document.documentElement.dataset.typing
     }
