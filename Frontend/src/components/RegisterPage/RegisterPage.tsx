@@ -14,11 +14,7 @@ import { rememberRegisteredEmail } from '../../utils/registration'
 import { registerWithPassword } from '../../utils/accountAuth'
 
 type TextField =
-  | 'firstName'
-  | 'lastName'
-  | 'email'
-  | 'password'
-  | 'confirmPassword'
+  'firstName' | 'lastName' | 'email' | 'password' | 'confirmPassword'
 type Field = TextField | 'language'
 type Errors = Partial<Record<Field, RegisterError>>
 /* Personalisation consent isn't asked here: onboarding asks every new user, the same as Google sign-ups. */
@@ -133,7 +129,8 @@ export function RegisterPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
   }
 
   const setRef =
-    (field: Field) => (element: HTMLInputElement | HTMLSelectElement | null) => {
+    (field: Field) =>
+    (element: HTMLInputElement | HTMLSelectElement | null) => {
       fieldRefs.current[field] = element
     }
 
