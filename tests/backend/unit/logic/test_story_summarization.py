@@ -387,6 +387,7 @@ def test_provider_settings_and_sanitized_groq_failure(monkeypatch):
         )
     )
     monkeypatch.setattr("Backend.Logic.groq_client.httpx.post", post)
+    monkeypatch.setenv("STORY_SUMMARY_GROQ_PROFILE", "stable")
     settings = Settings(_env_file=None, groq_api_key="fake-key")
     stable, alternative = job.build_services(settings, "groq")
     assert settings.story_summary_groq_profile == "stable"
@@ -428,6 +429,7 @@ def test_provider_settings_and_sanitized_groq_failure(monkeypatch):
 
 
 def test_source_aware_summary(monkeypatch):
+    monkeypatch.delenv("STORY_SUMMARY_GROQ_PROFILE", raising=False)
     post = Mock(
         return_value=httpx.Response(
             200,
@@ -446,8 +448,8 @@ def test_source_aware_summary(monkeypatch):
     settings = Settings(
         _env_file=None,
         groq_api_key="fake-key",
-        story_summary_groq_profile="source_aware",
     )
+    assert settings.story_summary_groq_profile == "source_aware"
     stable, source_aware = job.build_services(settings, "groq")
     assert source_aware is not None
     story = published_story(linked_article(1), linked_article(2))

@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     ) = None
 
     story_summary_provider: Literal["groq", "ollama"] = "groq"
-    story_summary_groq_profile: Literal["stable", "source_aware"] = "stable"
+    story_summary_groq_profile: Literal["stable", "source_aware"] = "source_aware"
     story_summary_groq_token_budget: PositiveInt = 20_000
     story_summary_qwen_max_completion_tokens: Annotated[int, Field(ge=1, le=16_384)] = (
         DEFAULT_QWEN_COMPLETION_TOKENS
