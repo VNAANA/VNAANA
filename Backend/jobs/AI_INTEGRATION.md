@@ -17,6 +17,17 @@ Provide `GROQ_API_KEY` through the job's secret configuration. The default
 profile, `stable`, uses GPT-OSS-120B with V1. Single-article Stories always use
 that configuration when the provider is Groq.
 
+| Setting | Default | Scope |
+|---|---:|---|
+| `STORY_SUMMARY_GROQ_TOKEN_BUDGET` | `20000` | Estimated input plus reserved completion tokens for both Groq profiles. |
+| `STORY_SUMMARY_QWEN_MAX_COMPLETION_TOKENS` | `4096` | Qwen multi-article V5 only. Accepted range: 1–16,384. GPT-OSS remains at 512. |
+
+To restore the previous limits, set the two values to `8000` and `2048` in
+the job environment. Preflight uses the configured completion reserve and skips
+oversized inputs without truncation. Reasoning shares the completion budget
+with visible text. The job still rejects incomplete output and summaries over
+2,500 characters.
+
 Run `python -m Backend.jobs.summarize_grouped_stories STORY_ID` to generate a
 local candidate from the configured database. Add `--save` to publish it, or use
 `--backfill LIMIT --save` for a batch. The job skips Stories with existing

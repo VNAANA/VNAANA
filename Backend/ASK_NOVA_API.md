@@ -22,6 +22,8 @@ Configure the provider in the backend environment or `Backend/.env`.
 | `FONTYS_MODEL` | `fontys-gpt-5.6-sol` | Fontys model alias. |
 | `FONTYS_ENDPOINT` | `https://api.portkey.ai/v1/chat/completions` | Fontys gateway endpoint. |
 | `FONTYS_TIMEOUT_SECONDS` | `90` | Request timeout in seconds. |
+| `ASK_NOVA_MAX_STORY_PROMPT_BYTES` | `12000` | UTF-8 byte limit for the serialized Story user payload, including article evidence, question and history. |
+| `FONTYS_STORY_CONTEXT_TOKENS` | Not set | Confirmed context capacity of the configured Fontys route. Required for a Story payload limit above 12,000 bytes when using Fontys. |
 
 Ollama is used by default. To use the Fontys model, set `AI_PROVIDER=fontys` and provide `FONTYS_API_KEY`.
 
@@ -144,8 +146,20 @@ Keep conversation state separate for each Story. The frontend can display the fu
 
 The current limitations are:
 
-- The combined Article bodies, metadata, and current question are limited to **12,000 UTF-8 bytes**.
+- The serialized Story payload, including Article bodies, metadata, question
+  and history, defaults to **12,000 UTF-8 bytes**. Keep this default until the
+  intended deployment provider has been validated with larger inputs. An override
+  does not bypass the provider context check when its capacity is configured.
 - Conversation history has a separate **2,000 UTF-8 byte** limit.
+- The Ollama Story request uses a **16,384-token** context and caps generation
+  at **4,096 tokens**. Nova preflights the system instructions and user payload
+  together, including template headroom and the 4,096-token answer reserve.
+  The estimate is not the provider tokenizer. Ollama truncation and context
+  shifting stay disabled.
+- For Fontys, the same estimate is checked against
+  `FONTYS_STORY_CONTEXT_TOKENS` when configured. Confirm the gateway's actual
+  context before setting it. Without that setting, the default byte guard and
+  provider enforcement still apply. The Fontys answer cap remains **4,096**.
 - Article bodies without usable content are excluded. Nova reports how many linked Articles were included.
 - The backend does not shorten Article content automatically when it exceeds the limit.
 - Chat history is not saved on the backend. If the frontend loses its chat state, the conversation context is also lost.
