@@ -48,6 +48,16 @@ class OllamaClientTests(unittest.TestCase):
             client.generate("system", "prompt")
         self.assertEqual(client.opener.open.call_count, 1)
 
+    def test_story_rejects_output_stopped_at_completion_limit(self):
+        client = OllamaClient("http://127.0.0.1:11434", "llama3.2")
+        client.opener = Mock()
+        client.opener.open.side_effect = [
+            Response({"models": [{"name": "llama3.2"}]}),
+            Response({"response": '{"text":"partial"}', "done_reason": "length"}),
+        ]
+        with self.assertRaisesRegex(AIModelError, "no complete generated text"):
+            client.generate("system", "prompt", require_full_context=True)
+
     def test_connection_failure_is_a_model_error(self):
         client = OllamaClient("http://127.0.0.1:11434", "llama3.2")
         client.opener = Mock()

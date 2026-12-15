@@ -209,7 +209,7 @@ function storyArticle(id, overrides = {}) {
       title: `Title ${id}`,
       canonical_url: `https://example.com/${id}`,
       published_at: '2026-11-24T09:00:00Z',
-      provider: { name: `Publisher ${id}` },
+      provider: { id: `provider-${id}`, name: `Publisher ${id}` },
     },
     ...overrides,
   }
@@ -231,7 +231,11 @@ test('the other articles are fetched for the story, without a token', async () =
 
   assert.equal(requests[0].url, 'http://api.test/stories/story%201/articles?limit=21')
   assert.deepEqual(requests[0].headers, {})
-  assert.deepEqual(coverage, [{
+  assert.deepEqual(coverage.publishers, [
+    { id: 'provider-lead', name: 'Publisher lead' },
+    { id: 'provider-a', name: 'Publisher a' },
+  ])
+  assert.deepEqual(coverage.items, [{
     id: 'a',
     title: 'Title a',
     url: 'https://example.com/a',
@@ -260,4 +264,14 @@ test('at most MAX_COVERAGE other articles are listed', () => {
 test('a failing articles request fails', async () => {
   respond([404, { detail: 'Story not found' }])
   await assert.rejects(stories.fetchCoverage('story-1', ''))
+})
+
+test('partial linked metadata does not enable publisher marks', async () => {
+  respond([200, { articles_count: 3, articles: [
+    storyArticle('lead', { is_primary: true }),
+    storyArticle('a'),
+  ] }])
+  const coverage = await stories.fetchCoverage('story-1', 'https://example.com/lead')
+  assert.deepEqual(coverage.publishers, [])
+  assert.equal(coverage.items.length, 1)
 })

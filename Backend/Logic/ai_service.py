@@ -4,10 +4,10 @@ import json
 import re
 from collections.abc import Callable
 
+from Backend.config import DEFAULT_ASK_NOVA_STORY_PROMPT_BYTES, STORY_ANSWER_TOKENS
 from Backend.Logic.domain.article import Article
 
 MAX_ARTICLE_CHARS = 12_000
-MAX_STORY_PROMPT_BYTES = 12_000
 MAX_STORY_HISTORY_BYTES = 2_000
 MAX_QUESTION_CHARS = 500
 HTML_ENTITY = re.compile(r"&(?:quot|apos|amp|lt|gt|#\d+|#x[0-9a-f]+);", re.IGNORECASE)
@@ -54,9 +54,13 @@ class AIService:
         generate: Callable[[str, str], str],
         *,
         generate_story: Callable[[str, str], str] | None = None,
+        max_story_prompt_bytes: int = DEFAULT_ASK_NOVA_STORY_PROMPT_BYTES,
+        story_context_tokens: int | None = None,
     ):
         self.generate = generate
         self.generate_story = generate_story or generate
+        self.max_story_prompt_bytes = max_story_prompt_bytes
+        self.story_context_tokens = story_context_tokens
 
     @staticmethod
     def _validate(article_text: str, language: str, question: str | None = None) -> str:
@@ -357,12 +361,8 @@ class AIService:
             prompt_data["history"] = history
 
         prompt = json.dumps(prompt_data, ensure_ascii=False)
-        if len(prompt.encode("utf-8")) > MAX_STORY_PROMPT_BYTES:
-            raise AIInputError(
-                "Linked article context is too large to answer without truncation"
-            )
-
         system = self._story_system_prompt(language, bool(history))
+        self._validate_story_context(system, prompt)
         result = self._read_json(self.generate_story(system, prompt))
 
         validated = self._validate_story_response(result, sources, checked, language)
@@ -384,6 +384,22 @@ class AIService:
             "uncertainty": checked,
             "status": "answered",
         }
+
+    def _validate_story_context(self, system: str, prompt: str) -> None:
+        prompt_bytes = len(prompt.encode("utf-8"))
+        if prompt_bytes > self.max_story_prompt_bytes:
+            raise AIInputError(
+                "Linked article context is too large to answer without truncation"
+            )
+        if self.story_context_tokens is not None:
+            # Admission estimate, not the provider's tokenizer. Reserve space
+            # for the chat template as well as the entire completion.
+            input_bytes = len(system.encode("utf-8")) + prompt_bytes
+            estimated_tokens = (input_bytes + 2) // 3 + 64 + STORY_ANSWER_TOKENS
+            if estimated_tokens > self.story_context_tokens:
+                raise AIInputError(
+                    "Story request exceeds the provider context budget without truncation"
+                )
 
     def ask(
         self,

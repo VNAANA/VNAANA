@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Carousel } from '../../hooks/useCarousel'
+import type { useCoverage } from '../../hooks/useCoverage'
 import type { NovaChat } from '../../hooks/useNovaChat'
 import type { Article } from '../../types'
 import type { PostActions } from './usePostActions'
@@ -14,6 +15,7 @@ export type PostContextValue = {
   /** The post as shown: the translated version once Translate has finished. */
   article: Article
   carousel: Carousel
+  coverage: ReturnType<typeof useCoverage>
   actions: PostActions
   translation: PostTranslation
   chat: NovaChat

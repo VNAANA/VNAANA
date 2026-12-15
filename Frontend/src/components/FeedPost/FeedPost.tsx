@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { useCarousel } from '../../hooks/useCarousel'
+import { useCoverage } from '../../hooks/useCoverage'
 import { useNovaChat } from '../../hooks/useNovaChat'
 import { usePersonalised } from '../../hooks/useSignedIn'
 import { useStorySeen } from '../../hooks/useStorySeen'
@@ -83,6 +84,12 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
   const partLabels = parts.map((part) => t.post.parts[part])
   const carousel = useCarousel(parts.length)
   const chat = useNovaChat(article.novaStory)
+  const coverage = useCoverage(
+    article.id,
+    article.readMore.url,
+    article.readMore.otherSources,
+    carousel.index > 0,
+  )
   const [composerFocusRequest, setComposerFocusRequest] = useState(0)
   const postRef = useRef<HTMLElement>(null)
 
@@ -125,6 +132,7 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
       value={{
         article,
         carousel,
+        coverage,
         actions,
         translation,
         chat,

@@ -1,5 +1,6 @@
 import httpx
 
+from Backend.config import DEFAULT_QWEN_COMPLETION_TOKENS
 from Backend.Logic.ai_service import AIModelError
 
 GROQ_SUMMARY_MODEL = "openai/gpt-oss-120b"
@@ -13,7 +14,7 @@ GROQ_SOURCE_AWARE_OPTIONS = {
     "reasoning_effort": "low",
     "reasoning_format": "hidden",
     "temperature": 0.2,
-    "max_completion_tokens": 2048,
+    "max_completion_tokens": DEFAULT_QWEN_COMPLETION_TOKENS,
 }
 
 

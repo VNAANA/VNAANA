@@ -8,9 +8,9 @@ from uuid import UUID
 
 import httpx
 import pytest
-from sqlalchemy.dialects import postgresql
-from sqlalchemy.exc import OperationalError
-
+from Backend.config import Settings
+from Backend.jobs import summarize_grouped_stories as job
+from Backend.jobs.export_story_summary_results import export_results
 from Backend.Logic.domain.story import StoryDetails, StoryStatus
 from Backend.Logic.domain.story_articles import StoryArticleDetails
 from Backend.Logic.story_service import StoryService
@@ -23,9 +23,8 @@ from Backend.Logic.story_summary_prompts import (
     MULTI_ARTICLE_INSTRUCTION,
     SINGLE_ARTICLE_INSTRUCTION,
 )
-from Backend.config import Settings
-from Backend.jobs.export_story_summary_results import export_results
-from Backend.jobs import summarize_grouped_stories as job
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.exc import OperationalError
 
 WHEN = datetime(2026, 11, 10, 8, 13, 13, tzinfo=timezone.utc)
 
@@ -388,6 +387,7 @@ def test_provider_settings_and_sanitized_groq_failure(monkeypatch):
         )
     )
     monkeypatch.setattr("Backend.Logic.groq_client.httpx.post", post)
+    monkeypatch.setenv("STORY_SUMMARY_GROQ_PROFILE", "stable")
     settings = Settings(_env_file=None, groq_api_key="fake-key")
     stable, alternative = job.build_services(settings, "groq")
     assert settings.story_summary_groq_profile == "stable"
@@ -429,6 +429,7 @@ def test_provider_settings_and_sanitized_groq_failure(monkeypatch):
 
 
 def test_source_aware_summary(monkeypatch):
+    monkeypatch.delenv("STORY_SUMMARY_GROQ_PROFILE", raising=False)
     post = Mock(
         return_value=httpx.Response(
             200,
@@ -447,8 +448,8 @@ def test_source_aware_summary(monkeypatch):
     settings = Settings(
         _env_file=None,
         groq_api_key="fake-key",
-        story_summary_groq_profile="source_aware",
     )
+    assert settings.story_summary_groq_profile == "source_aware"
     stable, source_aware = job.build_services(settings, "groq")
     assert source_aware is not None
     story = published_story(linked_article(1), linked_article(2))
@@ -462,14 +463,14 @@ def test_source_aware_summary(monkeypatch):
         "reasoning_effort": "low",
         "reasoning_format": "hidden",
         "temperature": 0.2,
-        "max_completion_tokens": 2048,
+        "max_completion_tokens": 4096,
     }
-    assert result["settings"]["max_completion_tokens"] == 2048
+    assert result["settings"]["max_completion_tokens"] == 4096
     assert result["prompt_version"] == "multiple_articles_v5"
     assert result["summary"] == "Eerste alinea.\n\nTweede alinea."
     assert result["input_sha256"] == hashlib.sha256(prompt.encode()).hexdigest()
 
-    settings.story_summary_groq_token_budget = result["estimated_input_tokens"] + 2047
+    settings.story_summary_groq_token_budget = result["estimated_input_tokens"] + 4095
     _, bounded = job.build_services(settings, "groq")
     post.reset_mock()
     assert bounded.candidate(story)["reason"] == "estimated_groq_token_limit"
@@ -498,6 +499,48 @@ def test_source_aware_summary(monkeypatch):
     story.articles[0].article.content = "Gewijzigde tekst."
     assert job.save_summary(story.id, result, MagicMock()) == "stale"
     repo.update.assert_not_called()
+
+
+@pytest.mark.parametrize("count", [4, 5, 6])
+def test_qwen_budget_override_admits_full_story_at_boundary(monkeypatch, count):
+    settings = Settings(
+        _env_file=None,
+        groq_api_key="fake-key",
+        story_summary_groq_profile="source_aware",
+        story_summary_groq_token_budget=20_000,
+        story_summary_qwen_max_completion_tokens=4096,
+    )
+    post = Mock()
+    monkeypatch.setattr("Backend.Logic.groq_client.httpx.post", post)
+    stable, source_aware = job.build_services(settings, "groq")
+    assert stable.settings["max_completion_tokens"] == 512
+    assert source_aware is not None
+    story = published_story(*(linked_article(i) for i in range(1, count + 1)))
+    _, sources = story_summary_sources(story)
+    original = build_story_summary_prompt(story.title, sources, source_aware=True)
+    max_bytes = (20_000 - 4096 - 64) * 3
+    body = story.articles[-1].article
+    body.content += "x" * (max_bytes - len(original.encode()))
+    post.return_value = httpx.Response(
+        200,
+        json={
+            "choices": [
+                {"message": {"content": "Een samenvatting."}, "finish_reason": "stop"}
+            ]
+        },
+        request=httpx.Request("POST", "https://api.groq.com"),
+    )
+    result = source_aware.candidate(story)
+    assert result["status"] == "success"
+    assert result["estimated_input_tokens"] == 20_000 - 4096
+    request = post.call_args.kwargs["json"]
+    assert request["max_completion_tokens"] == 4096
+    assert request["messages"][0]["content"].endswith(body.content)
+    assert len(request["messages"][0]["content"].encode()) == max_bytes
+    post.reset_mock()
+    body.content += "x"
+    assert source_aware.candidate(story)["reason"] == "estimated_groq_token_limit"
+    post.assert_not_called()
 
 
 @pytest.mark.parametrize(
