@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FocusEvent } from 'react'
-import { BadgeCheck, Ellipsis, EyeOff, Languages, MapPin } from 'lucide-react'
+import { BadgeCheck, Ellipsis, Languages, MapPin } from 'lucide-react'
 import { tagIcon, tagLabel } from '../../data/tags'
 import { TOPIC_ICONS } from '../../data/topics'
-import { usePersonalised, useSignedIn } from '../../hooks/useSignedIn'
+import { useSignedIn } from '../../hooks/useSignedIn'
 import { useStrings } from '../../hooks/useStrings'
 import { timeAgo } from '../../utils/articles'
-import { ScopeIcon } from '../ScopeIcon/ScopeIcon'
 import { usePost } from './PostContext'
 import styles from './PostHeader.module.css'
 
@@ -81,32 +80,38 @@ function Byline() {
   )
 }
 
+/*
+ * Labels show only their icon; the name is the hover tooltip and is read out
+ * by screen readers.
+ */
 function TopicPill() {
   const { article } = usePost()
   const { t } = useStrings()
   if (!article.topic) return null
   const Icon = TOPIC_ICONS[article.topic]
+  const name = t.topics[article.topic]
   return (
-    <span className={styles.pill}>
-      <Icon size={14} aria-hidden="true" />
-      {t.topics[article.topic]}
+    <span className={styles.pill} title={name}>
+      <Icon size={15} aria-hidden="true" />
+      <span className="sr-only">{name}</span>
     </span>
   )
 }
 
-/* The story's tags, with the same icons and names as the sidebar. */
+/* The story's tags (Domestic / International too), with the same icons as the sidebar. */
 function TagPills() {
   const { article } = usePost()
   const { t } = useStrings()
   if (!article.tags?.length) return null
   return (
     <ul className={styles.tagList} aria-label={t.post.tags}>
-      {article.tags.map((name) => {
-        const Icon = tagIcon(name)
+      {article.tags.map((tag) => {
+        const Icon = tagIcon(tag)
+        const name = tagLabel(tag, t)
         return (
-          <li key={name} className={styles.pill}>
-            <Icon size={14} aria-hidden="true" />
-            {tagLabel(name, t)}
+          <li key={tag} className={styles.pill} title={name}>
+            <Icon size={15} aria-hidden="true" />
+            <span className="sr-only">{name}</span>
           </li>
         )
       })}
@@ -119,10 +124,11 @@ function LocationPill() {
   const { t } = useStrings()
   if (!article.location) return null
   return (
-    <span className={styles.pill}>
-      <MapPin size={14} aria-hidden="true" />
-      <span className="sr-only">{t.post.location}</span>
-      {article.location}
+    <span className={styles.pill} title={article.location}>
+      <MapPin size={15} aria-hidden="true" />
+      <span className="sr-only">
+        {t.post.location} {article.location}
+      </span>
     </span>
   )
 }
@@ -132,10 +138,8 @@ function LocationPill() {
  * Esc, clicking outside or tabbing away closes it.
  */
 function MoreMenu() {
-  const { article, actions, translation } = usePost()
+  const { article, translation } = usePost()
   const { t } = useStrings()
-  // "Not interested" is a For You signal, so only with personalisation consent.
-  const personalised = usePersonalised()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -168,8 +172,8 @@ function MoreMenu() {
     if (!rootRef.current?.contains(event.relatedTarget as Node)) setOpen(false)
   }
 
-  // Nothing to offer: no ⋯ button at all.
-  if (!translation.canTranslate && !personalised) return null
+  // Nothing to offer: no ⋯ button at all. ("Not interested" is the crossed-out heart in the footer.)
+  if (!translation.canTranslate) return null
 
   return (
     <div ref={rootRef} className={styles.menuRoot} onBlur={onBlur}>
@@ -220,28 +224,6 @@ function MoreMenu() {
               </span>
             </button>
           )}
-          {personalised && (
-            <button
-              ref={translation.canTranslate ? undefined : firstItemRef}
-              type="button"
-              role="menuitem"
-              className={styles.menuItem}
-              onClick={() => {
-                setOpen(false)
-                actions.hide()
-              }}
-            >
-              <EyeOff size={18} aria-hidden="true" />
-              <span>
-                <span className={styles.menuItemTitle}>
-                  {t.post.notInterested}
-                </span>
-                <span className={styles.menuItemHint}>
-                  {t.post.notInterestedHint}
-                </span>
-              </span>
-            </button>
-          )}
         </div>
       )}
     </div>
@@ -249,27 +231,60 @@ function MoreMenu() {
 }
 
 /*
- * The top bar: byline, then the label pills (topic, tags, location), then the
- * domestic / international icon and the ⋯ menu in the top-right corner.
+ * For a row that scrolls sideways: marks it data-fade-end while there is more
+ * to the right and data-fade-start once it is scrolled away from its start,
+ * so the CSS can fade those edges. Nothing is marked when everything fits.
+ */
+function useEdgeFades<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    const row = ref.current
+    if (!row) return
+    const update = () => {
+      const end = row.scrollWidth - row.clientWidth
+      row.toggleAttribute('data-fade-start', row.scrollLeft > 1)
+      row.toggleAttribute('data-fade-end', row.scrollLeft < end - 1)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(row)
+    for (const child of row.children) observer.observe(child)
+    // The labels themselves can change (e.g. translated), changing how much fits.
+    const mutations = new MutationObserver(update)
+    mutations.observe(row, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+    row.addEventListener('scroll', update, { passive: true })
+    return () => {
+      observer.disconnect()
+      mutations.disconnect()
+      row.removeEventListener('scroll', update)
+    }
+  }, [])
+  return ref
+}
+
+/*
+ * The top bar: byline, then the label pills (topic, tags including Domestic /
+ * International, location), then the ⋯ menu in the top-right corner.
  */
 export function PostHeader() {
-  const { article } = usePost()
-  // Both options ("Translate" and "Not interested") need an account, so signed out there is no ⋯ menu.
+  // "Translate" needs an account, so signed out there is no ⋯ menu.
   const signedIn = useSignedIn()
+  const labelsRef = useEdgeFades<HTMLDivElement>()
   return (
     <header className={styles.header}>
       <div className={styles.headerByline}>
         <Byline />
       </div>
-      <div className={styles.labels}>
+      <div ref={labelsRef} className={styles.labels}>
         <TopicPill />
         <TagPills />
         <LocationPill />
       </div>
-      <div className={styles.headerMenu}>
-        <ScopeIcon scope={article.scope} />
-        {signedIn && <MoreMenu />}
-      </div>
+      <div className={styles.headerMenu}>{signedIn && <MoreMenu />}</div>
     </header>
   )
 }

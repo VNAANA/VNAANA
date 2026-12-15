@@ -2,7 +2,6 @@ import { useStrings } from '../../hooks/useStrings'
 import { TOPIC_ICONS } from '../../data/topics'
 import type { ExploreItem } from '../../utils/explore'
 import { topicColorStyle } from '../../utils/topicColors'
-import { ScopeIcon } from '../ScopeIcon/ScopeIcon'
 import { CardLink, CardMeta, CardTags } from './ExploreCardParts'
 import styles from './ExploreTextTile.module.css'
 
@@ -17,7 +16,7 @@ export function ExploreTextTile({ item }: { item: ExploreItem }) {
 
   return (
     <article className={styles.tile} style={topicColorStyle(item.topic)}>
-      {(label || item.isExplainer || item.scope) && (
+      {(label || item.isExplainer) && (
         <div className={styles.top}>
           {label && (
             <p className={styles.topic}>
@@ -28,8 +27,6 @@ export function ExploreTextTile({ item }: { item: ExploreItem }) {
           {item.isExplainer && (
             <span className={styles.badge}>{t.explore.explainer}</span>
           )}
-          {/* Domestic / international icon in the tile's top-right corner */}
-          <ScopeIcon scope={item.scope} className={styles.scope} />
         </div>
       )}
       <h2 className={styles.title}>

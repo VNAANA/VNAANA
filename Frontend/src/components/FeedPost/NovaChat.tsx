@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, RefObject } from 'react'
 import { Info, SendHorizontal } from 'lucide-react'
 import { useStrings } from '../../hooks/useStrings'
 import { MAX_NOVA_QUESTION_CHARS } from '../../utils/nova'
@@ -97,12 +97,77 @@ function sourceDomain(url: string): string {
   }
 }
 
+// Room left between the input and the top of the on-screen keyboard.
+const KEYBOARD_GAP_PX = 12
+
+/* The nearest ancestor that scrolls (the feed or the Explore reader). */
+function scrollParent(element: HTMLElement): HTMLElement | null {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node)
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      node.scrollHeight > node.clientHeight
+    )
+      return node
+  }
+  return null
+}
+
+/*
+ * Phones: while the input has focus, keep it above the on-screen keyboard.
+ * The keyboard opens a moment after focus and changes the visual viewport,
+ * so the check runs again on every viewport resize. While typing, the feed
+ * stops snapping (html[data-typing], global.css), or it would pull the post
+ * back to its top and the input under the keyboard again.
+ */
+function useKeepAboveKeyboard(inputRef: RefObject<HTMLInputElement | null>) {
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    const viewport = window.visualViewport
+    let timer = 0
+
+    const reveal = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (document.activeElement !== input) return
+        const visibleBottom = viewport
+          ? viewport.offsetTop + viewport.height
+          : window.innerHeight
+        const overlap =
+          input.getBoundingClientRect().bottom + KEYBOARD_GAP_PX - visibleBottom
+        if (overlap > 0)
+          scrollParent(input)?.scrollBy({ top: overlap, behavior: 'smooth' })
+      }, 120)
+    }
+    const onFocus = () => {
+      document.documentElement.dataset.typing = ''
+      viewport?.addEventListener('resize', reveal)
+      reveal()
+    }
+    const onBlur = () => {
+      window.clearTimeout(timer)
+      viewport?.removeEventListener('resize', reveal)
+      delete document.documentElement.dataset.typing
+    }
+
+    input.addEventListener('focus', onFocus)
+    input.addEventListener('blur', onBlur)
+    return () => {
+      input.removeEventListener('focus', onFocus)
+      input.removeEventListener('blur', onBlur)
+      if (document.activeElement === input) onBlur()
+    }
+  }, [inputRef])
+}
+
 export function NovaComposer() {
   const { article, chat, composerFocusRequest } = usePost()
   const { t } = useStrings()
   const [draft, setDraft] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const inputId = `${article.id}-nova-input`
+  useKeepAboveKeyboard(inputRef)
 
   // An Ask Nova button elsewhere in the post asked for the input to be focused.
   // preventScroll stops the browser from scrolling the carousel or the feed.

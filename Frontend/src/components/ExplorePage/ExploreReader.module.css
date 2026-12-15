@@ -68,8 +68,22 @@
   scroll-snap-stop: always;
 }
 
-.slide:has([data-hidden='true']) {
-  min-height: 0;
+/*
+ * Laptops with a short screen: less space around the post, and the post sized
+ * for the room under the bar (~69px), as in the feed (FeedPost.module.css, tokens.css).
+ */
+@media (min-width: 820px) and (max-height: 860px) {
+  .scroller {
+    --post-room: calc(100dvh - 69px);
+  }
+
+  .slide {
+    padding-block: 16px;
+  }
+
+  .slide > .column {
+    max-width: clamp(540px, calc((100dvh - 299px) * 1.26), 680px);
+  }
 }
 
 .column {
@@ -128,10 +142,6 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-  }
-
-  .slide:has([data-hidden='true']) {
-    height: auto;
   }
 
   .slide > .column {

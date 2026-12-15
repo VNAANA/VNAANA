@@ -66,6 +66,15 @@ a {
   outline-offset: 2px;
 }
 
+/*
+ * While the user types in a post (Nova chat), the snapping feeds stop snapping,
+ * so they can scroll the input above the on-screen keyboard without being pulled
+ * back to the top of the post. Set by NovaComposer.
+ */
+html[data-typing] * {
+  scroll-snap-type: none !important;
+}
+
 /* Hide content visually but keep it for screen readers */
 .sr-only {
   position: absolute;

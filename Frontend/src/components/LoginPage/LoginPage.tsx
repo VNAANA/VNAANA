@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, MailCheck } from 'lucide-react'
 import { Logo } from '../Navigation/Logo'
 import styles from './LoginPage.module.css'
 import { GoogleIcon } from './GoogleIcon'
@@ -41,17 +41,26 @@ export function LoginPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
-  const [notice, setNotice] = useState<LoginNotice | null>(
-    registeredEmail ? 'registered' : null,
+  const [notice, setNotice] = useState<LoginNotice | null>(null)
+  // "Check your email" alert: just registered, or the account isn't confirmed yet.
+  // `email` is the address the link went to, when known.
+  const [checkEmail, setCheckEmail] = useState<{ email: string | null } | null>(
+    registeredEmail ? { email: registeredEmail } : null,
   )
   const headingRef = useRef<HTMLHeadingElement>(null)
   const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
+  const checkEmailRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     clearRegisteredEmail()
-    if (registeredEmail) passwordRef.current?.focus()
-  }, [registeredEmail])
+  }, [])
+
+  // Move focus to the alert when it appears, so it is seen and read out first
+  // (and on phones no keyboard pops up over it).
+  useEffect(() => {
+    if (checkEmail) checkEmailRef.current?.focus()
+  }, [checkEmail])
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -65,11 +74,13 @@ export function LoginPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
       setNotice(null)
       try {
         const { error } = await loginWithPassword(email, password)
-        if (error)
-          setNotice(
-            error.code === 'email_not_confirmed' ? 'registered' : 'loginFailed',
-          )
-        else setPassword('')
+        if (error?.code === 'email_not_confirmed')
+          setCheckEmail({ email: email.trim() })
+        else if (error) setNotice('loginFailed')
+        else {
+          setPassword('')
+          setCheckEmail(null)
+        }
       } catch {
         setNotice('connectionFailed')
       } finally {
@@ -99,6 +110,31 @@ export function LoginPage({ auth }: { auth: ReturnType<typeof useAuth> }) {
             {t.common.logIn}
           </h1>
           <p className={styles.intro}>{t.login.intro}</p>
+          {checkEmail && (
+            <div
+              ref={checkEmailRef}
+              className={styles.checkEmail}
+              role="alert"
+              tabIndex={-1}
+            >
+              <span className={styles.checkEmailIcon} aria-hidden="true">
+                <MailCheck size={22} />
+              </span>
+              <div>
+                <p className={styles.checkEmailTitle}>
+                  {t.login.checkEmail.title}
+                </p>
+                <p className={styles.checkEmailText}>
+                  {checkEmail.email
+                    ? t.login.checkEmail.sentTo(checkEmail.email)
+                    : t.login.checkEmail.generic}
+                </p>
+                <p className={styles.checkEmailHint}>
+                  {t.login.checkEmail.spam}
+                </p>
+              </div>
+            </div>
+          )}
           <p className={styles.notice} role="status">
             {checkingSession
               ? t.common.checkingSession

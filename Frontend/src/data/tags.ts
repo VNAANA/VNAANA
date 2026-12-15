@@ -1,4 +1,5 @@
 import {
+  ChartNoAxesCombined,
   Clapperboard,
   Cpu,
   FlaskConical,
@@ -9,7 +10,6 @@ import {
   Leaf,
   Palette,
   Tag,
-  TrendingUp,
   Trophy,
   Users,
 } from 'lucide-react'
@@ -31,7 +31,7 @@ const TAG_ICONS: Record<string, LucideIcon> = {
   technology: Cpu,
   sports: Trophy,
   climate: Leaf,
-  economy: TrendingUp,
+  economy: ChartNoAxesCombined,
   health: HeartPulse,
   entertainment: Clapperboard,
   'social issues': Users,

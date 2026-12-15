@@ -69,6 +69,14 @@ export function ExplorePage({ filter: fromHash }: { filter: ExploreFilter }) {
   // Set by the reader: the story whose post is on screen now.
   const onScreenRef = useRef<ReaderPosition | null>(null)
 
+  // A new list (other tags or search) starts at its beginning, not where the old one was scrolled to.
+  const shownListKey = useRef(listKey)
+  useEffect(() => {
+    if (shownListKey.current === listKey) return
+    shownListKey.current = listKey
+    pageRef.current?.scrollTo({ top: 0 })
+  }, [listKey])
+
   const openStory = useCallback(
     (storyId: string, card: HTMLElement) => {
       // A history entry, so the browser's / phone's back button closes the reader.
@@ -156,9 +164,14 @@ export function ExplorePage({ filter: fromHash }: { filter: ExploreFilter }) {
   return (
     <OpenStoryContext.Provider value={openStory}>
       {/* While a story is open the grid underneath is inert: no focus, clicks or screen reader. */}
+      {/*
+        Not id="explore": the Explore links go to "#explore", and with an element
+        of that id the browser scrolls it into view, pushing the whole app (and
+        the mobile top bar) up out of the screen.
+      */}
       <main
         ref={pageRef}
-        id="explore"
+        id="explore-page"
         className={styles.page}
         tabIndex={-1}
         aria-labelledby="explore-heading"

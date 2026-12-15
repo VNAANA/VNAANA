@@ -5,7 +5,7 @@ import type { Account } from '../../utils/account'
 import { AccountAvatar } from '../AccountAvatar/AccountAvatar'
 import { Skeleton } from '../Skeleton/Skeleton'
 import { Logo } from './Logo'
-import { MAIN_PAGES } from './mainPages'
+import { MAIN_PAGES, scrollToTopIfOpen } from './mainPages'
 import type { MainPage } from './mainPages'
 import { SearchField } from './SearchField'
 import { TopicsSheet } from './TopicsSheet'
@@ -45,6 +45,7 @@ export function MobileTabBar({
               href={href}
               className={styles.tab}
               aria-current={label === current ? 'page' : undefined}
+              onClick={scrollToTopIfOpen}
             >
               <Icon size={22} aria-hidden="true" />
               {t.nav[label]}

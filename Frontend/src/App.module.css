@@ -9,6 +9,8 @@
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  /* clip, not just hidden: a hidden box can still be scrolled by the browser (e.g. to a #fragment) */
+  overflow: clip;
 }
 
 /* ---------- The snapping feed ---------- */
@@ -26,12 +28,6 @@
   outline: none;
 }
 
-/* Nova's briefing above the first post */
-.intro {
-  padding: 24px 32px 0;
-  scroll-snap-align: start;
-}
-
 /* One post per screen. scroll-snap-stop stops a fast swipe from skipping posts. */
 .slide {
   display: grid;
@@ -42,9 +38,11 @@
   scroll-snap-stop: always;
 }
 
-/* A hidden ("Not interested") post shrinks to its small row instead of a full screen */
-.slide:has([data-hidden='true']) {
-  min-height: 0;
+/* Laptops with a short screen: less space around the post, so more is left for it */
+@media (min-width: 820px) and (max-height: 860px) {
+  .slide {
+    padding-block: 16px;
+  }
 }
 
 /* The feed column. Container queries in the post measure this width. */
@@ -119,10 +117,6 @@
     scrollbar-gutter: auto;
   }
 
-  .intro {
-    padding: 16px 16px 0;
-  }
-
   .slide {
     padding: 12px 16px;
   }
@@ -139,10 +133,6 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-  }
-
-  .slide:has([data-hidden='true']) {
-    height: auto;
   }
 
   .slide > .column {

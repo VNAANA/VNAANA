@@ -16,12 +16,56 @@
   min-width: 0;
 }
 
+/*
+ * The labels stay on one line. When they don't fit, the row scrolls sideways
+ * (swipe / trackpad, no scrollbar) and fades out at the edge that has more
+ * (data-fade-end / data-fade-start, set in PostHeader.tsx).
+ * Right-aligned beside the byline: the first label's auto margin, not
+ * justify-content, so an overflowing row still starts at its first label.
+ */
 .labels {
+  --fade: 36px;
   grid-area: labels;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.labels::-webkit-scrollbar {
+  display: none;
+}
+
+.labels > :first-child {
+  margin-left: auto;
+}
+
+.labels[data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.labels[data-fade-start] {
+  mask-image: linear-gradient(
+    to left,
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
+}
+
+.labels[data-fade-start][data-fade-end] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade),
+    #000 calc(100% - var(--fade)),
+    transparent
+  );
 }
 
 .headerMenu {
@@ -40,8 +84,8 @@
     padding-left: 16px;
   }
 
-  .labels {
-    justify-content: flex-start;
+  .labels > :first-child {
+    margin-left: 0;
   }
 }
 
@@ -194,28 +238,24 @@
 /* The story's tags: a list, so screen readers announce how many there are. */
 .tagList {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: inherit;
+  flex: none;
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Non-interactive label pill (topic, tag, location) */
+/* Non-interactive label (topic, tag, location): a round chip with just the icon */
 .pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 11px;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   background: var(--surface);
   color: var(--ink);
-  font-size: var(--text-meta);
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .iconButton {

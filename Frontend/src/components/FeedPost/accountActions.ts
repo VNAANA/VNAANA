@@ -1,10 +1,9 @@
-export type ActionKind = 'like' | 'dislike' | 'notInterested' | 'share' | 'save'
+export type ActionKind = 'like' | 'dislike' | 'share' | 'save'
 
 /* Stored for the user's account, so not offered while signed out. Share works for anyone. */
 export const ACCOUNT_ACTIONS: readonly ActionKind[] = [
   'like',
   'dislike',
-  'notInterested',
   'save',
 ]
 
@@ -15,5 +14,4 @@ export const ACCOUNT_ACTIONS: readonly ActionKind[] = [
 export const PERSONALISATION_ACTIONS: readonly ActionKind[] = [
   'like',
   'dislike',
-  'notInterested',
 ]

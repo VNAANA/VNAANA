@@ -3,14 +3,8 @@
  * kept in the URL hash, and backend stories turned into ExploreItems.
  * Components only use ExploreItem, never the raw API shape.
  */
-import type { Article, NewsScope, Topic } from '../types'
-import {
-  fetchStoryList,
-  storyDate,
-  storyScope,
-  storyTagNames,
-  toArticle,
-} from './stories'
+import type { Article, Topic } from '../types'
+import { fetchStoryList, storyDate, storyTagNames, toArticle } from './stories'
 import type { ApiStory } from './stories'
 
 /*
@@ -23,9 +17,8 @@ export type ExploreItem = {
   imageUrl?: string // with an image the card shows it; without, it becomes a text tile
   imageAlt?: string
   topic?: Topic // no topic → neutral colours
-  /** The story's tags, most relevant first (at most 3). */
+  /** The story's tags, most relevant first: at most 3 subjects, plus Domestic / International. */
   tags: string[]
-  scope?: NewsScope // shown as a home or globe icon in the card's corner
   location?: string
   publisher: string
   publishedAt: Date
@@ -147,7 +140,6 @@ export function toExploreItem(story: ApiStory): ExploreItem {
     title: story.title,
     imageUrl: story.img_url?.trim() || undefined,
     tags: storyTagNames(story),
-    scope: storyScope(story),
     publisher: lead?.provider.name ?? 'VNAANA',
     publishedAt: storyDate(story),
     // Opening a card shows this post; its "Read more" part links to the source.

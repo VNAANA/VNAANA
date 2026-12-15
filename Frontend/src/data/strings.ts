@@ -59,6 +59,14 @@ const en = {
     continueWithGoogle: 'Continue with Google',
     newHere: 'New to Virtual News Anchor?',
     createAccount: 'Create an account',
+    checkEmail: {
+      title: 'Check your email to confirm your account',
+      sentTo: (email: string) =>
+        `We sent a confirmation link to ${email}. Open it to verify your email address, then log in here.`,
+      generic:
+        'We sent you a confirmation link. Open it to verify your email address, then log in here.',
+      spam: 'Nothing there? Check your spam or junk folder.',
+    },
     errors: {
       emailMissing: 'Enter your email address.',
       emailInvalid: 'Enter an email address like name@example.com.',
@@ -88,6 +96,7 @@ const en = {
     passwordHint: 'At least 8 characters.',
     confirmPassword: 'Repeat password',
     language: 'Language',
+    languagePlaceholder: 'Choose a language',
     languageHint: 'Used for every label in the app and for Nova’s answers.',
     submit: 'Create account',
     haveAccount: 'Already have an account?',
@@ -100,12 +109,11 @@ const en = {
       passwordShort: 'Use at least 8 characters.',
       confirmPasswordMissing: 'Repeat your password.',
       passwordMismatch: 'The passwords do not match.',
+      languageMissing: 'Choose a language.',
     },
   },
   /** The onboarding pop-up's two slides: consentPrompt, then topicPrefs */
   onboarding: {
-    /** e.g. "Step 1 of 2" */
-    step: (step: number, total: number) => `Step ${step} of ${total}`,
     back: 'Back',
   },
   /** Onboarding slide 1: Accept or Deny personalisation */
@@ -259,34 +267,15 @@ const en = {
     readerEnd: 'You’ve seen everything in Explore.',
     explainer: 'Explainer',
   },
-  briefing: {
-    label: 'Nova · your news anchor',
-    greeting: (
-      firstName: string | undefined,
-      forYou: number,
-      dontMiss: number,
-    ) =>
-      `Morning, ${firstName ?? 'there'}. ${plural(forYou, 'article', 'articles')} picked for you, plus ${dontMiss} you shouldn’t miss.`,
-    opened: (opened: number, total: number) =>
-      `${opened} of ${total} articles opened. `,
-    meta: (minutes: number, updatedAt: string) =>
-      `About ${minutes} min · updated ${updatedAt}`,
-    dismiss: 'Dismiss Nova’s briefing',
-  },
   post: {
-    hiddenLabel: (title: string) => `Hidden: ${title}`,
-    hidden: 'Hidden',
-    hiddenText: 'You’ll see fewer articles like this.',
-    undo: 'Undo',
     verifiedPublisher: 'Verified publisher',
     byAuthor: (author: string) => `By ${author} · `,
     location: 'Location: ',
     tags: 'Tags',
-    scope: { domestic: 'Domestic news', international: 'International news' },
     moreOptions: 'More options',
     postOptions: 'Post options',
-    notInterested: 'Not interested',
-    notInterestedHint: 'Show fewer articles like this',
+    seeMore: 'See more',
+    seeLess: 'See less',
     translate: 'Translate',
     translateHint: 'Show this story in English',
     translating: 'Translating…',
@@ -319,7 +308,6 @@ const en = {
       group: 'Reactions',
       like: 'Like',
       dislike: 'Dislike',
-      notInterested: 'Not interested – show less like this',
       share: 'Share',
       linkCopied: 'Link copied',
       save: 'Save',
@@ -432,6 +420,14 @@ const nl: Strings = {
     continueWithGoogle: 'Doorgaan met Google',
     newHere: 'Nieuw bij Virtual News Anchor?',
     createAccount: 'Account aanmaken',
+    checkEmail: {
+      title: 'Bevestig je account via je e-mail',
+      sentTo: (email) =>
+        `We hebben een bevestigingslink gestuurd naar ${email}. Open die link om je e-mailadres te bevestigen en log daarna hier in.`,
+      generic:
+        'We hebben je een bevestigingslink gestuurd. Open die link om je e-mailadres te bevestigen en log daarna hier in.',
+      spam: 'Niets ontvangen? Kijk ook in je spam- of ongewenste map.',
+    },
     errors: {
       emailMissing: 'Vul je e-mailadres in.',
       emailInvalid: 'Vul een e-mailadres in zoals naam@voorbeeld.nl.',
@@ -462,6 +458,7 @@ const nl: Strings = {
     passwordHint: 'Minstens 8 tekens.',
     confirmPassword: 'Herhaal wachtwoord',
     language: 'Taal',
+    languagePlaceholder: 'Kies een taal',
     languageHint:
       'Geldt voor alle teksten in de app en voor de antwoorden van Nova.',
     submit: 'Account aanmaken',
@@ -475,10 +472,10 @@ const nl: Strings = {
       passwordShort: 'Gebruik minstens 8 tekens.',
       confirmPasswordMissing: 'Herhaal je wachtwoord.',
       passwordMismatch: 'De wachtwoorden komen niet overeen.',
+      languageMissing: 'Kies een taal.',
     },
   },
   onboarding: {
-    step: (step, total) => `Stap ${step} van ${total}`,
     back: 'Terug',
   },
   consentPrompt: {
@@ -630,32 +627,15 @@ const nl: Strings = {
     readerEnd: 'Je hebt alles in Ontdekken gezien.',
     explainer: 'Uitleg',
   },
-  briefing: {
-    label: 'Nova · je nieuwslezer',
-    greeting: (firstName, forYou, dontMiss) =>
-      `Goedemorgen${firstName ? `, ${firstName}` : ''}. ${plural(forYou, 'verhaal', 'verhalen')} voor je uitgekozen, plus ${dontMiss} die je niet mag missen.`,
-    opened: (opened, total) => `${opened} van ${total} verhalen geopend. `,
-    meta: (minutes, updatedAt) =>
-      `Ongeveer ${minutes} min · bijgewerkt om ${updatedAt}`,
-    dismiss: 'Briefing van Nova sluiten',
-  },
   post: {
-    hiddenLabel: (title) => `Verborgen: ${title}`,
-    hidden: 'Verborgen',
-    hiddenText: 'Je ziet minder verhalen zoals dit.',
-    undo: 'Ongedaan maken',
     verifiedPublisher: 'Geverifieerde uitgever',
     byAuthor: (author) => `Door ${author} · `,
     location: 'Locatie: ',
     tags: 'Tags',
-    scope: {
-      domestic: 'Binnenlands nieuws',
-      international: 'Buitenlands nieuws',
-    },
     moreOptions: 'Meer opties',
     postOptions: 'Berichtopties',
-    notInterested: 'Niet geïnteresseerd',
-    notInterestedHint: 'Toon minder verhalen zoals dit',
+    seeMore: 'Meer lezen',
+    seeLess: 'Minder tonen',
     translate: 'Vertalen',
     translateHint: 'Toon dit verhaal in het Engels',
     translating: 'Bezig met vertalen…',
@@ -687,7 +667,6 @@ const nl: Strings = {
       group: 'Reacties',
       like: 'Vind ik leuk',
       dislike: 'Vind ik niet leuk',
-      notInterested: 'Niet geïnteresseerd – toon minder zoals dit',
       share: 'Delen',
       linkCopied: 'Link gekopieerd',
       save: 'Opslaan',

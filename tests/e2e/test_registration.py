@@ -19,6 +19,8 @@ def test_new_account_lands_in_the_app(page: Page):
     page.get_by_label("Email").fill(email)
     page.get_by_label("Password", exact=True).fill(PASSWORD)
     page.get_by_label("Repeat password").fill(PASSWORD)
+    # The language starts empty and has to be chosen before the form submits.
+    page.get_by_label("Language").select_option("en")
     page.get_by_role("button", name="Create account", exact=True).click()
 
     # Consent isn't part of the form any more: onboarding asks it first.

@@ -1,15 +1,15 @@
 import {
   Bookmark,
   Check,
-  EyeOff,
   Heart,
+  HeartOff,
   Share2,
   Sparkles,
-  ThumbsDown,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { usePersonalised, useSignedIn } from '../../hooks/useSignedIn'
 import { useStrings } from '../../hooks/useStrings'
+import { FilledHeartOff } from './FilledHeartOff'
 import { usePost } from './PostContext'
 import styles from './ReactionBar.module.css'
 
@@ -30,7 +30,16 @@ export function ActionButton({ kind }: { kind: ActionKind }) {
 
   const config: Record<
     ActionKind,
-    { label: string; Icon: LucideIcon; onClick: () => void; pressed?: boolean }
+    {
+      label: string
+      Icon: LucideIcon | typeof FilledHeartOff
+      onClick: () => void
+      pressed?: boolean
+      /** Pressed icons are filled, unless the icon draws its own pressed look (dislike). */
+      fillWhenPressed?: boolean
+      /** Extra class for the pressed colour. */
+      className?: string
+    }
   > = {
     like: {
       label: labels.like,
@@ -38,16 +47,15 @@ export function ActionButton({ kind }: { kind: ActionKind }) {
       onClick: actions.toggleLike,
       pressed: actions.liked,
     },
+    // A crossed-out heart next to Like: an outline, and a solid dark one once
+    // pressed (stored as a dislike); tap again to undo.
     dislike: {
       label: labels.dislike,
-      Icon: ThumbsDown,
+      Icon: actions.disliked ? FilledHeartOff : HeartOff,
       onClick: actions.toggleDislike,
       pressed: actions.disliked,
-    },
-    notInterested: {
-      label: t.post.notInterested,
-      Icon: EyeOff,
-      onClick: actions.hide,
+      fillWhenPressed: false,
+      className: styles.dark,
     },
     share: {
       label: actions.linkCopied ? labels.linkCopied : labels.share,
@@ -61,21 +69,28 @@ export function ActionButton({ kind }: { kind: ActionKind }) {
       pressed: actions.saved,
     },
   }
-  const { label, Icon, onClick, pressed } = config[kind]
+  const {
+    label,
+    Icon,
+    onClick,
+    pressed,
+    fillWhenPressed = true,
+    className,
+  } = config[kind]
 
   return (
     <button
       type="button"
-      className={styles.action}
+      className={className ? `${styles.action} ${className}` : styles.action}
       onClick={onClick}
       aria-pressed={pressed}
-      aria-label={kind === 'notInterested' ? labels.notInterested : label}
+      aria-label={label}
       title={label}
     >
       <Icon
         size={20}
         aria-hidden="true"
-        fill={pressed ? 'currentColor' : 'none'}
+        fill={pressed && fillWhenPressed ? 'currentColor' : 'none'}
       />
     </button>
   )
