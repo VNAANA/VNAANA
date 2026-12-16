@@ -229,7 +229,13 @@ def build_service(
         if key is None or not key.get_secret_value().strip():
             raise ValueError("GROQ_API_KEY is required for Groq Story Summarization")
         model, options = (
-            (GROQ_SOURCE_AWARE_MODEL, GROQ_SOURCE_AWARE_OPTIONS)
+            (
+                GROQ_SOURCE_AWARE_MODEL,
+                {
+                    **GROQ_SOURCE_AWARE_OPTIONS,
+                    "max_completion_tokens": settings.story_summary_qwen_max_completion_tokens,
+                },
+            )
             if source_aware
             else (GROQ_SUMMARY_MODEL, GROQ_SUMMARY_OPTIONS)
         )

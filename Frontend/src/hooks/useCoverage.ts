@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { Coverage } from '../types'
+import type { LinkedPublisher } from '../utils/summaryAttribution'
 import { fetchCoverage } from '../utils/stories'
 
 export type CoverageState =
   | { status: 'idle' | 'loading' | 'failed'; items: [] }
-  | { status: 'loaded'; items: Coverage[] }
+  | { status: 'loaded'; items: Coverage[]; publishers: LinkedPublisher[] }
 
 /* Loaded once per story, so a post that scrolls out of view and back doesn't ask again. */
-const loaded = new Map<string, Coverage[]>()
+const loaded = new Map<string, Extract<CoverageState, { status: 'loaded' }>>()
 
 const IDLE: CoverageState = { status: 'idle', items: [] }
 
@@ -35,9 +36,10 @@ export function useCoverage(
     if (!wanted) return
     const controller = new AbortController()
     fetchCoverage(storyId, leadUrl, controller.signal).then(
-      (items) => {
-        loaded.set(storyId, items)
-        setState({ key, value: { status: 'loaded', items } })
+      (coverage) => {
+        const value = { status: 'loaded' as const, ...coverage }
+        loaded.set(storyId, value)
+        setState({ key, value })
       },
       () => {
         if (!controller.signal.aborted)
@@ -48,7 +50,7 @@ export function useCoverage(
   }, [wanted, storyId, leadUrl, key])
 
   const value: CoverageState = cached
-    ? { status: 'loaded', items: cached }
+    ? cached
     : state?.key === key
       ? state.value
       : wanted

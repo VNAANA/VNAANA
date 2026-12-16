@@ -9,9 +9,6 @@ export type Topic =
 
 export type FeedReason = 'forYou' | 'dontMiss'
 
-/* Dutch or foreign news, from the story's "Domestic" / "International" tag. Shown as an icon, not a tag pill. */
-export type NewsScope = 'domestic' | 'international'
-
 /* What Ask Nova needs for a post. The backend reads the story's linked articles itself. */
 export type NovaStory = {
   storyId: string
@@ -32,9 +29,8 @@ export type Article = {
   author?: string
   publishedAt: Date // shown as "2h ago" in the display language
   topic?: Topic
-  /** Tag names from the story, most relevant first. Shown as pills above the post. */
+  /** Tag names from the story, most relevant first (Domestic / International too). Shown as pills above the post. */
   tags?: string[]
-  scope?: NewsScope
   location?: string // "Eindhoven"
   feedReason: FeedReason
   /** Set when the whole post (story text and description) is shown translated into this language. */
@@ -56,7 +52,11 @@ export type Article = {
     background: string
   }
   /** Without an uncertainty, the post says Nova hasn't compared sources yet. */
-  aiNote: { sourceCount: number; uncertainty?: string }
+  aiNote: {
+    sourceCount: number
+    uncertainty?: string
+    singlePublisher?: string
+  }
   readMore: {
     url: string
     readMinutes?: number

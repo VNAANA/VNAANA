@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { useCarousel } from '../../hooks/useCarousel'
+import { useCoverage } from '../../hooks/useCoverage'
 import { useNovaChat } from '../../hooks/useNovaChat'
-import { useReaction } from '../../hooks/useReaction'
 import { usePersonalised } from '../../hooks/useSignedIn'
 import { useStorySeen } from '../../hooks/useStorySeen'
 import { logReadComplete } from '../../utils/engagement'
@@ -25,6 +25,9 @@ import { usePostActions } from './usePostActions'
 import { usePostTranslation } from './usePostTranslation'
 import type { TranslationStatus } from './usePostTranslation'
 import styles from './FeedPost.module.css'
+
+// Same breakpoint as the phone layout in the CSS.
+const PHONE_QUERY = '(max-width: 819.98px)'
 
 type Props = {
   article: Article
@@ -69,11 +72,11 @@ const PART_ELEMENTS: Record<PartKey, ReactNode> = {
 
 /*
  * One news article in the feed. Holds the state (carousel, reactions, Ask Nova
- * chat, hidden) and shares it with the pieces through PostContext.
+ * chat) and shares it with the pieces through PostContext.
  *
  * Layout: top bar, then a 3- or 4-part carousel (see getParts) whose part 1 shows the headline and
  * summary before the image (they swipe away together), progress dots, then
- * heart / share / Ask Nova.
+ * heart / crossed-out heart (dislike) / share / Ask Nova.
  */
 export function FeedPost({ article: loaded, onOpened }: Props) {
   const { t } = useStrings()
@@ -84,35 +87,27 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
   const partLabels = parts.map((part) => t.post.parts[part])
   const carousel = useCarousel(parts.length)
   const chat = useNovaChat(article.novaStory)
-  // A story the user marked "Not interested" earlier (a stored dislike) starts collapsed;
-  // after that, their own Hide / Undo decides.
-  const disliked = useReaction(article.id) === 'dislike'
-  const [hiddenChoice, setHiddenChoice] = useState<boolean | null>(null)
-  const hidden = hiddenChoice ?? disliked
+  const coverage = useCoverage(
+    article.id,
+    article.readMore.url,
+    article.readMore.otherSources,
+    carousel.index > 0,
+  )
   const [composerFocusRequest, setComposerFocusRequest] = useState(0)
-  const undoRef = useRef<HTMLButtonElement>(null)
   const postRef = useRef<HTMLElement>(null)
-  // Only move focus after the user's own Hide / Undo, not when a post loads collapsed.
-  const focusAfterToggle = useRef(false)
 
-  // Every Ask Nova button in the post leads here: go to the chat part,
-  // focus its input, and send the question if there is one.
+  // Every Ask Nova button in the post leads here: go to the chat part and
+  // send the question if there is one. Larger screens also focus the input;
+  // phones don't, so the keyboard only opens once the reader taps the input.
   const askNova = (question?: string) => {
     onOpened(article.id)
     carousel.goTo(parts.indexOf('readMore'))
-    setComposerFocusRequest((n) => n + 1)
+    if (!window.matchMedia(PHONE_QUERY).matches)
+      setComposerFocusRequest((n) => n + 1)
     if (question) void chat.send(question)
   }
 
   const actions = usePostActions(article, {
-    onHide: () => {
-      focusAfterToggle.current = true
-      setHiddenChoice(true)
-    },
-    onUnhide: () => {
-      focusAfterToggle.current = true
-      setHiddenChoice(false)
-    },
     onOpened: () => onOpened(article.id),
     onAskNova: askNova,
   })
@@ -132,37 +127,7 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
   // of For You from the next hour on, so a reload doesn't show it again.
   // Only stored for a signed-in user who accepted personalisation.
   const personalised = usePersonalised()
-  useStorySeen(postRef, article.id, personalised && !hidden)
-
-  // Keep keyboard focus in a sensible place when hiding / undoing.
-  useEffect(() => {
-    if (!focusAfterToggle.current) return
-    focusAfterToggle.current = false
-    if (hidden) undoRef.current?.focus()
-    else postRef.current?.focus()
-  }, [hidden])
-
-  if (hidden) {
-    return (
-      <article
-        className={styles.hidden}
-        data-hidden="true"
-        aria-label={t.post.hiddenLabel(article.title)}
-      >
-        <p>
-          <strong>{t.post.hidden}</strong> · {t.post.hiddenText}
-        </p>
-        <button
-          ref={undoRef}
-          type="button"
-          className={styles.undo}
-          onClick={actions.undoHide}
-        >
-          {t.post.undo}
-        </button>
-      </article>
-    )
-  }
+  useStorySeen(postRef, article.id, personalised)
 
   const titleId = `${article.id}-title`
   const partIds = parts.map((_, i) => `${article.id}-part-${i + 1}`)
@@ -172,6 +137,7 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
       value={{
         article,
         carousel,
+        coverage,
         actions,
         translation,
         chat,
@@ -204,7 +170,7 @@ export function FeedPost({ article: loaded, onOpened }: Props) {
           <PartDots />
         </div>
         <footer className={styles.actionsFooter}>
-          <ReactionBar kinds={['like', 'share']} />
+          <ReactionBar kinds={['like', 'dislike', 'share']} />
         </footer>
       </article>
     </PostContext.Provider>

@@ -116,22 +116,3 @@
   border-radius: var(--radius-pill);
   background: var(--accent);
 }
-
-/* ---------- Segments ---------- */
-
-.segments {
-  display: flex;
-  gap: 4px;
-}
-
-.segment {
-  flex: 1;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--seg-off);
-  transition: background 0.2s ease;
-}
-
-.segment[data-on='true'] {
-  background: #fff;
-}

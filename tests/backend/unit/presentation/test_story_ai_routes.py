@@ -1,13 +1,12 @@
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from unittest.mock import Mock
 from uuid import uuid4
 
 import httpx
 import pytest
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
-
+from Backend.config import STORY_ANSWER_TOKENS, Settings
 from Backend.Logic.ai_service import AIService
 from Backend.Logic.domain.article import Article, ArticleProvider
 from Backend.Logic.domain.story import StoryDetails, StoryStatus
@@ -18,7 +17,8 @@ from Backend.Logic.story_service import StoryService
 from Backend.Presentation import dependencies
 from Backend.Presentation.error_handlers import register_error_handlers
 from Backend.Presentation.routers.ai import router
-from Backend.config import Settings
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -231,6 +231,79 @@ def test_oversized_story_is_rejected_before_inference(story_api):
     generate.assert_not_called()
 
 
+@pytest.mark.parametrize("count", [4, 5, 6])
+@pytest.mark.parametrize("limit", [12_000, 24_000])
+def test_story_follow_up_utf8_payload_boundary(story_api, count, limit):
+    client, app, story, _, generate = story_api
+    app.dependency_overrides[dependencies.get_ai_service] = lambda: AIService(
+        generate, max_story_prompt_bytes=limit, story_context_tokens=16_384
+    )
+    for _ in range(count - 2):
+        link = story.articles[1]
+        story.articles.append(replace(
+            link, article=replace(link.article, id=uuid4()), is_primary=False,
+        ))
+    article = story.articles[-1].article
+    generate.return_value = json.dumps({
+        "status": "answered", "text": "De bibliotheek opent op zaterdag.",
+        "evidence": [{"article_id": str(article.id), "quote": article.content}],
+    })
+    history = [
+        {"role": "user", "content": "Wanneer opent de bibliotheek?"},
+        {"role": "assistant", "content": "Op zaterdag."},
+    ]
+    assert ask(client, story, history=history).status_code == 200
+    room = limit - len(generate.call_args.args[1].encode("utf-8"))
+    article.content += "é" * (room // 2) + "x" * (room % 2)
+    generate.reset_mock()
+    assert ask(client, story, history=history).status_code == 200
+    prompt = generate.call_args.args[1]
+    assert len(prompt.encode("utf-8")) == limit
+    assert json.loads(prompt)["history"] == history
+    assert len(json.loads(prompt)["articles"]) == count
+    assert json.loads(prompt)["articles"][-1]["body"] == article.content
+    generate.reset_mock()
+    article.content += "x"
+    assert ask(client, story, history=history).status_code == 422
+    generate.assert_not_called()
+
+
+def test_story_context_guard_includes_system_and_completion_reserve(story_api):
+    client, app, story, _, generate = story_api
+    generate.return_value = '{"status":"insufficient_information"}'
+    assert ask(client, story).status_code == 200
+    system, prompt = generate.call_args.args
+    required = (len(system.encode()) + len(prompt.encode()) + 2) // 3 + 64 + STORY_ANSWER_TOKENS
+    for context, status in ((required, 200), (required - 1, 422)):
+        generate.reset_mock()
+        app.dependency_overrides[dependencies.get_ai_service] = lambda: AIService(
+            generate, story_context_tokens=context
+        )
+        response = ask(client, story)
+        assert response.status_code == status
+        if status == 422:
+            assert "provider context budget" in response.json()["detail"]
+            generate.assert_not_called()
+
+
+def test_configured_fontys_context_rejects_before_gateway_call(story_api, monkeypatch):
+    client, app, story, _, _ = story_api
+    app.dependency_overrides.pop(dependencies.get_ai_service)
+    settings = Settings(
+        ai_provider="fontys",
+        ask_nova_max_story_prompt_bytes=24_000,
+        fontys_story_context_tokens=4097,
+        _env_file=None,
+    )
+    monkeypatch.setattr(dependencies, "get_settings", lambda: settings)
+    gateway = Mock()
+    monkeypatch.setattr(FontysClient, "generate", gateway)
+    response = ask(client, story)
+    assert response.status_code == 422
+    assert "provider context budget" in response.json()["detail"]
+    gateway.assert_not_called()
+
+
 @pytest.mark.parametrize("article_count", [1, 2])
 def test_story_without_usable_bodies_skips_inference(story_api, article_count):
     client, _, story, _, generate = story_api
@@ -263,6 +336,7 @@ def test_story_route_reuses_configured_provider(story_api, monkeypatch, provider
         assert path == "/api/generate"
         assert payload["truncate"] is payload["shift"] is False
         assert payload["options"]["num_ctx"] == 16_384
+        assert payload["options"]["num_predict"] == STORY_ANSWER_TOKENS
         return {"response": raw}
 
     def fontys_response(request):

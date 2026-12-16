@@ -37,6 +37,7 @@ from Backend.Dal.repositories.tag_repository import (
 from Backend.Dal.repositories.user_repository import (
     UserRepository as DalUserRepository,
 )
+from Backend.Dal.repositories.weekly_summary_repository import WeeklySummaryRepository
 from Backend.database import get_db
 from Backend.Logic.ai_service import AIService
 from Backend.Logic.algorithm_service import AlgorithmService
@@ -46,12 +47,13 @@ from Backend.Logic.fallback_translator import FallbackTranslator
 from Backend.Logic.fontys_client import FontysClient
 from Backend.Logic.google_translate_client import GoogleTranslateClient
 from Backend.Logic.groq_translator import GroqTranslator
-from Backend.Logic.ollama_client import OllamaClient
+from Backend.Logic.ollama_client import STORY_CONTEXT_TOKENS, OllamaClient
 from Backend.Logic.ports.translator import Translator
 from Backend.Logic.provider_service import ProviderService
 from Backend.Logic.story_service import StoryService
 from Backend.Logic.tag_service import TagService
 from Backend.Logic.user_service import UserService
+from Backend.Logic.weekly_summary_service import WeeklySummaryService
 
 # ---------------------------------------------------------------------------
 # Database
@@ -60,6 +62,15 @@ from Backend.Logic.user_service import UserService
 DbSession = Annotated[
     Session,
     Depends(get_db),
+]
+
+
+def get_weekly_summary_service(db: DbSession) -> WeeklySummaryService:
+    return WeeklySummaryService(WeeklySummaryRepository(db))
+
+
+WeeklySummaryServiceDep = Annotated[
+    WeeklySummaryService, Depends(get_weekly_summary_service)
 ]
 
 
@@ -72,7 +83,11 @@ def get_ai_service() -> AIService:
             endpoint=settings.fontys_endpoint,
             timeout_seconds=settings.fontys_timeout_seconds,
         )
-        return AIService(fontys.generate)
+        return AIService(
+            fontys.generate,
+            max_story_prompt_bytes=settings.ask_nova_max_story_prompt_bytes,
+            story_context_tokens=settings.fontys_story_context_tokens,
+        )
 
     client = OllamaClient(
         base_url=settings.ollama_base_url,
@@ -82,6 +97,8 @@ def get_ai_service() -> AIService:
     return AIService(
         client.generate,
         generate_story=partial(client.generate, require_full_context=True),
+        max_story_prompt_bytes=settings.ask_nova_max_story_prompt_bytes,
+        story_context_tokens=STORY_CONTEXT_TOKENS,
     )
 
 

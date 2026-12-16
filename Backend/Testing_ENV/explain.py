@@ -80,8 +80,9 @@ Points fade: today they count fully, after {LIFETIME_DAYS // 2} days half, after
 than what you liked today.
 
 3. Tag scores become an article score
-An article's score is the average of your scores for its tags. A tag you
-have never interacted with counts as 0.
+An article's score is the average of your scores for the tags you have an
+opinion on. A tag you have never interacted with is left out, so an article
+about Politics and Domestic scores the same as one about Politics alone.
 Newer articles get priority: a positive score fades with the article's age
 in the same way, over {LIFETIME_DAYS} days. A negative score stays as it is,
 otherwise articles you dislike would slowly climb back up as they get older.
@@ -295,16 +296,32 @@ class ArticleBreakdown:
         )
         lines = [f"1. Your scores for this article's tags:\n{tags}"]
 
-        if len(self.tag_scores) == 1:
+        known = [score for _, score in self.tag_scores if score != 0]
+        left_out = [name for name, score in self.tag_scores if score == 0]
+        left_out_text = (
+            f" {', '.join(left_out)} left out: you have no opinion on "
+            f"{'it' if len(left_out) == 1 else 'them'} yet."
+            if left_out
+            else ""
+        )
+
+        if not known:
             lines.append(
-                f"2. Only one tag, so the article score is that tag's score: {number(self.average)}"
+                "2. You have no opinion on any of these tags yet, so the article "
+                "score is 0."
+            )
+        elif len(known) == 1:
+            lines.append(
+                f"2. Only one tag counts, so the article score is that tag's score: "
+                f"{number(self.average)}.{left_out_text}"
             )
         else:
             sum_text = " + ".join(
-                f"({number(s)})" if s < 0 else number(s) for _, s in self.tag_scores
+                f"({number(s)})" if s < 0 else number(s) for s in known
             )
             lines.append(
-                f"2. Average: ({sum_text}) / {len(self.tag_scores)} = {number(self.average)}"
+                f"2. Average: ({sum_text}) / {len(known)} = {number(self.average)}."
+                f"{left_out_text}"
             )
 
         if self.average > 0:

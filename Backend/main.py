@@ -24,6 +24,7 @@ from Backend.Presentation.routers import (
     stories,
     tags,
     users,
+    weekly_summaries,
 )
 
 app = FastAPI(
@@ -63,6 +64,7 @@ app.include_router(login.router)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(stories.router)
+app.include_router(weekly_summaries.router)
 app.include_router(articles.router)
 app.include_router(ai.router)
 app.include_router(tags.router)

@@ -4,6 +4,7 @@ import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any, List
+from uuid import UUID
 
 from Backend.Logic.domain.article import Article
 
@@ -105,3 +106,27 @@ class ArticleRepository(ABC):
         limit: int = 20,
         offset: int = 0,
     ) -> tuple[list[Article], int]: ...
+
+    @abstractmethod
+    def get_dashboard_timeseries(
+        self,
+        *,
+        since: datetime,
+        provider_id: uuid.UUID | None = None,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    def get_dashboard_funnel(
+        self,
+        *,
+        since: datetime,
+        provider_id: uuid.UUID | None = None,
+    ) -> dict[str, int]: ...
+
+    @abstractmethod
+    def get_response_code_distribution(
+        self,
+        provider_id: UUID | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return response-code counts, optionally filtered by provider."""
+        ...

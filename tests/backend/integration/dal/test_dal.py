@@ -57,10 +57,10 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual(Story.__table__.c.status.default.arg, StoryStatus.draft)
         self.assertEqual(Story.__table__.c.status.server_default.arg, "draft")
         self.assertEqual(Story.__table__.c.status.type.enums, ["draft", "published", "archived"])
-        self.assertEqual(len(Base.metadata.tables), 12)
+        self.assertEqual(len(Base.metadata.tables), 14)
         self.assertNotIn("age_band", User.__table__.c)
         self.assertNotIn("region", User.__table__.c)
-        self.assertEqual(sum(len(t.columns) for t in Base.metadata.tables.values()), 83)
+        self.assertEqual(sum(len(t.columns) for t in Base.metadata.tables.values()), 101)
         self.assertTrue(Article.__table__.c.response_code.nullable)
         self.assertEqual(str(Article.__table__.c.response_code.type), "INTEGER")
         self.assertFalse(User.__table__.c.is_admin.nullable)
@@ -79,6 +79,8 @@ class SchemaTests(unittest.TestCase):
         self.assertFalse(Provider.__table__.c.is_enabled.nullable)
         self.assertIs(Provider.__table__.c.is_enabled.default.arg, True)
         expected_server_defaults = {
+            ("weekly_summaries", "status"),
+            ("weekly_summaries", "created_at"),
             ("users", "is_admin"),
             ("users", "onboarding_completed"),
             ("users", "analytics_consent"),
@@ -111,6 +113,8 @@ class SchemaTests(unittest.TestCase):
                 expected = "SET NULL" if table.name == "engagement_events" and fk.parent.name != "event_type" else (
                     None if table.name in ("articles", "engagement_events") else "CASCADE"
                 )
+                if table.name == "weekly_summary_stories" and fk.parent.name == "story_id":
+                    expected = "RESTRICT"
                 self.assertEqual(fk.ondelete, expected)
         for model, columns in [(StoryArticle, ["story_id", "article_id"]),
                                (StoryTag, ["story_id", "tag_id"]),

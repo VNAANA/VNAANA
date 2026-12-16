@@ -4,9 +4,11 @@ import json
 from urllib import error, request
 from urllib.parse import urlparse
 
+from Backend.config import STORY_ANSWER_TOKENS
 from Backend.Logic.ai_service import AIModelError
 
 STORY_SUMMARY_OPTIONS = {"temperature": 0, "num_ctx": 32_768}
+STORY_CONTEXT_TOKENS = 16_384
 
 
 class OllamaClient:
@@ -68,9 +70,15 @@ class OllamaClient:
             payload.update(
                 truncate=False,
                 shift=False,
-                options={"temperature": 0, "num_ctx": 16_384},
+                options={
+                    "temperature": 0,
+                    "num_ctx": STORY_CONTEXT_TOKENS,
+                    "num_predict": STORY_ANSWER_TOKENS,
+                },
             )
         result = self._json_request("/api/generate", payload)
+        if require_full_context and result.get("done_reason") not in (None, "stop"):
+            raise AIModelError("Ollama returned no complete generated text")
         text = result.get("response")
         if not isinstance(text, str):
             raise AIModelError("Ollama returned no generated text")

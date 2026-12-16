@@ -2,12 +2,15 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import PositiveInt, SecretStr
+from pydantic import Field, PositiveInt, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent
+DEFAULT_ASK_NOVA_STORY_PROMPT_BYTES = 12_000
+STORY_ANSWER_TOKENS = 4096
+DEFAULT_QWEN_COMPLETION_TOKENS = 4096
 
 
 class Settings(BaseSettings):
@@ -26,10 +29,17 @@ class Settings(BaseSettings):
     fontys_model: str = "fontys-gpt-5.6-sol"
     fontys_endpoint: str = "https://api.portkey.ai/v1/chat/completions"
     fontys_timeout_seconds: float = 90
+    ask_nova_max_story_prompt_bytes: PositiveInt = DEFAULT_ASK_NOVA_STORY_PROMPT_BYTES
+    fontys_story_context_tokens: (
+        Annotated[int, Field(gt=STORY_ANSWER_TOKENS)] | None
+    ) = None
 
     story_summary_provider: Literal["groq", "ollama"] = "groq"
-    story_summary_groq_profile: Literal["stable", "source_aware"] = "stable"
-    story_summary_groq_token_budget: PositiveInt = 8000
+    story_summary_groq_profile: Literal["stable", "source_aware"] = "source_aware"
+    story_summary_groq_token_budget: PositiveInt = 20_000
+    story_summary_qwen_max_completion_tokens: Annotated[int, Field(ge=1, le=16_384)] = (
+        DEFAULT_QWEN_COMPLETION_TOKENS
+    )
     groq_api_key: SecretStr | None = None
 
     genre_classification_model_path: Path | None = None
@@ -49,6 +59,20 @@ class Settings(BaseSettings):
     # Read from RATE_LIMIT. Requests per client IP for the whole API, in
     # slowapi/limits notation ("60/minute", "1000/hour").
     rate_limit: str = "60/minute"
+
+    @model_validator(mode="after")
+    def require_known_fontys_context_for_larger_story_prompts(self) -> Self:
+        if (
+            self.ai_provider == "fontys"
+            and self.ask_nova_max_story_prompt_bytes
+            > DEFAULT_ASK_NOVA_STORY_PROMPT_BYTES
+            and self.fontys_story_context_tokens is None
+        ):
+            raise ValueError(
+                "FONTYS_STORY_CONTEXT_TOKENS is required to raise "
+                "ASK_NOVA_MAX_STORY_PROMPT_BYTES for Fontys"
+            )
+        return self
 
 
 @lru_cache

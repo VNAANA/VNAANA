@@ -3,6 +3,7 @@ import math
 import httpx
 from pydantic import SecretStr
 
+from Backend.config import STORY_ANSWER_TOKENS
 from Backend.Logic.ai_service import AIModelError
 
 
@@ -47,7 +48,7 @@ class FontysClient:
                 {"role": "user", "content": prompt},
             ],
             "response_format": {"type": "json_object"},
-            "max_completion_tokens": 4096,
+            "max_completion_tokens": STORY_ANSWER_TOKENS,
             "stream": False,
         }
         try:
