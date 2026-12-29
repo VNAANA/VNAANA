@@ -69,7 +69,15 @@ function explicitPublishers(
   const matches: { publishers: LinkedPublisher[]; length: number }[] = []
   for (const first of publishers) {
     const name = normalize(first.name)
-    for (const verb of ['meldt dat', 'schrijft dat', 'merkt op dat']) {
+    for (const verb of [
+      'meldt dat',
+      'meld dat',
+      'schrijft dat',
+      'merkt op dat',
+      'ziet dat',
+      'zien dat',
+      'laat zien dat',
+    ]) {
       const cue = name + ' ' + verb
       if (candidate.startsWith(cue + ' '))
         matches.push({ publishers: [first], length: cue.length })
